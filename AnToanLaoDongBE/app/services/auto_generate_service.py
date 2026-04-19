@@ -409,6 +409,8 @@ async def _generate_chunk_by_chunk(document: TrainingDocument) -> dict:
     skipped_chunks = 0
 
     valid_occupations = await _get_catalog_occupation_names()
+    # Pre-normalize trước vòng lặp để câu hỏi ở các chunk đầu đã có tên nghề hợp lệ
+    occupation = _normalize_occupation(occupation, valid_occupations)
 
     for i, chunk in enumerate(chunks):
         chunk_num = i + 1
@@ -487,10 +489,17 @@ NỘI DUNG PHẦN NÀY:
     course.title = course_title
     course.description = course_desc
     course.objectives = course_objectives
-    course.occupation = course_occupation or occupation or (valid_occupations[0] if valid_occupations else "")
+    final_occupation = course_occupation or occupation or (valid_occupations[0] if valid_occupations else "")
+    course.occupation = final_occupation
     course.updated_at = datetime.now(timezone.utc)
     await course.save()
     logger.info(f"Đã cập nhật metadata khóa học: {course.title}")
+
+    # Đồng bộ occupation cho toàn bộ câu hỏi theo nghề chính thức của khóa học
+    for q in all_created_questions:
+        if q.occupation != final_occupation:
+            q.occupation = final_occupation
+            await q.save()
 
     # Build response
     return _build_response(document, course, all_created_questions, "chunk-by-chunk", total_chunks, skipped_chunks)
@@ -804,6 +813,8 @@ async def _stream_chunk_by_chunk(
     chunks = parse_result.get_chunks(max_chars_per_chunk=MAX_CHARS_PER_CHUNK)
     total_chunks = len(chunks)
     valid_occupations = await _get_catalog_occupation_names()
+    # Pre-normalize để các chunk đầu đã có tên nghề hợp lệ
+    occupation = _normalize_occupation(occupation, valid_occupations)
 
     yield _sse_event("start_chunks", 8, f"Chia tài liệu thành {total_chunks} phần để xử lý", {
         "total_chunks": total_chunks,
@@ -939,9 +950,16 @@ NỘI DUNG PHẦN NÀY:
     course.title = course_title
     course.description = course_desc
     course.objectives = course_objectives
-    course.occupation = course_occupation or occupation or (valid_occupations[0] if valid_occupations else "")
+    final_occupation = course_occupation or occupation or (valid_occupations[0] if valid_occupations else "")
+    course.occupation = final_occupation
     course.updated_at = datetime.now(timezone.utc)
     await course.save()
+
+    # Đồng bộ occupation cho toàn bộ câu hỏi theo nghề chính thức của khóa học
+    for q in all_created_questions:
+        if q.occupation != final_occupation:
+            q.occupation = final_occupation
+            await q.save()
 
     yield _sse_event("metadata_done", 88, f"Khóa học: {course_title}", {
         "title": course_title,

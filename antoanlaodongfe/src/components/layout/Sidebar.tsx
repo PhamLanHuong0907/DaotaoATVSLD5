@@ -44,6 +44,7 @@ import {
   EmojiEvents as CertificateIcon,
   ManageHistory as AuditIcon,
   Article as MyDocumentsIcon,
+  LibraryBooks as MyCoursesIcon,
   AccountCircle,
   EmojiObjects as PracticeIcon,
   Inbox as InboxIcon,
@@ -208,15 +209,12 @@ const getNavConfig = (user: any): NavItem[] => {
   } else {
     baseNav.push(
       {
-        label: 'Học tập',
+        label: 'Học tập & Ôn luyện',
         icon: <StudyIcon />,
         children: [
-
-          { label: 'Học tập & Ôn luyện', path: '/study', icon: <StudyIcon /> },
-          { label: 'Luyện thi', path: '/practice', icon: <PracticeIcon /> },
-          { label: 'Trợ lý AI', path: '/ai-tutor', icon: <AITutorIcon /> },
-          { label: 'Lịch sử ôn luyện', path: '/my-documents', icon: <MyDocumentsIcon /> },
-
+          { label: 'Khóa học', path: '/my-courses', icon: <MyCoursesIcon /> },
+          { label: 'Tài liệu', path: '/my-documents', icon: <MyDocumentsIcon /> },
+          { label: 'AI gia sư', path: '/ai-tutor', icon: <AITutorIcon /> },
         ],
       },
       {

@@ -1,11 +1,17 @@
 import asyncio
 import json
 import math
+import os
+import uuid
+from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from beanie import PydanticObjectId
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+
+from app.models.course import Course
 
 from app.api.deps import get_current_user
 from app.models.enums import TrainingGroup, ApprovalStatus
@@ -148,6 +154,114 @@ async def generate_lesson_image(course_id: str, lesson_order: int, config: Optio
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return result
+
+
+# ===== Upload ảnh/video thủ công cho bài học =====
+
+IMAGES_DIR = "./uploads/images"
+VIDEOS_DIR = "./uploads/videos"
+
+_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+_VIDEO_EXTS = {".mp4", ".webm", ".mov", ".mkv"}
+_MAX_IMAGE_BYTES = 10 * 1024 * 1024     # 10 MB
+_MAX_VIDEO_BYTES = 300 * 1024 * 1024    # 300 MB
+
+
+async def _save_upload(
+    file: UploadFile, target_dir: str, prefix: str,
+    allowed_exts: set[str], max_bytes: int,
+) -> str:
+    """Lưu file tải lên vào `target_dir`. Trả về tên file đã lưu."""
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in allowed_exts:
+        raise HTTPException(400, f"Định dạng không hỗ trợ: {ext}. Chấp nhận: {', '.join(sorted(allowed_exts))}")
+    os.makedirs(target_dir, exist_ok=True)
+    file_name = f"{prefix}_{uuid.uuid4().hex[:8]}{ext}"
+    file_path = os.path.join(target_dir, file_name)
+    size = 0
+    with open(file_path, "wb") as out:
+        while True:
+            chunk = await file.read(1024 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > max_bytes:
+                out.close()
+                try:
+                    os.remove(file_path)
+                except OSError:
+                    pass
+                limit_mb = max_bytes // (1024 * 1024)
+                raise HTTPException(413, f"File vượt quá {limit_mb} MB")
+            out.write(chunk)
+    return file_name
+
+
+async def _get_course_and_lesson_idx(course_id: str, lesson_order: int) -> tuple[Course, int]:
+    try:
+        course = await Course.get(PydanticObjectId(course_id))
+    except Exception:
+        course = None
+    if not course:
+        raise HTTPException(404, "Không tìm thấy khóa học")
+    idx = next((i for i, l in enumerate(course.lessons) if l.order == lesson_order), -1)
+    if idx < 0:
+        raise HTTPException(404, f"Không tìm thấy bài học #{lesson_order}")
+    return course, idx
+
+
+@router.post("/{course_id}/lessons/{lesson_order}/upload-image")
+async def upload_lesson_image(course_id: str, lesson_order: int, file: UploadFile = File(...)):
+    """Tải lên ảnh minh họa cho 1 bài học (thay cho sinh ảnh bằng AI)."""
+    course, idx = await _get_course_and_lesson_idx(course_id, lesson_order)
+    file_name = await _save_upload(
+        file, IMAGES_DIR, f"{course_id}_lesson{lesson_order}",
+        _IMAGE_EXTS, _MAX_IMAGE_BYTES,
+    )
+    local_url = f"/api/v1/images/{file_name}"
+    course.lessons[idx].image_url = local_url
+    course.updated_at = datetime.now(timezone.utc)
+    await course.save()
+    return {
+        "lesson_order": lesson_order,
+        "lesson_title": course.lessons[idx].title,
+        "image_url": local_url,
+    }
+
+
+@router.post("/{course_id}/lessons/{lesson_order}/upload-video")
+async def upload_lesson_video(course_id: str, lesson_order: int, file: UploadFile = File(...)):
+    """Tải lên video minh họa cho 1 bài học (thay cho sinh video bằng AI)."""
+    course, idx = await _get_course_and_lesson_idx(course_id, lesson_order)
+    file_name = await _save_upload(
+        file, VIDEOS_DIR, f"{course_id}_lesson{lesson_order}",
+        _VIDEO_EXTS, _MAX_VIDEO_BYTES,
+    )
+    local_url = f"/api/v1/videos/{file_name}"
+    course.lessons[idx].video_url = local_url
+    course.updated_at = datetime.now(timezone.utc)
+    await course.save()
+    return {
+        "lesson_order": lesson_order,
+        "lesson_title": course.lessons[idx].title,
+        "video_url": local_url,
+    }
+
+
+@router.delete("/{course_id}/lessons/{lesson_order}/media")
+async def clear_lesson_media(
+    course_id: str, lesson_order: int,
+    kind: str = Query(..., pattern="^(image|video)$"),
+):
+    """Xoá ảnh hoặc video của bài học (không xoá file trên disk — chỉ gỡ URL khỏi bài)."""
+    course, idx = await _get_course_and_lesson_idx(course_id, lesson_order)
+    if kind == "image":
+        course.lessons[idx].image_url = None
+    else:
+        course.lessons[idx].video_url = None
+    course.updated_at = datetime.now(timezone.utc)
+    await course.save()
+    return {"success": True, "lesson_order": lesson_order, "kind": kind}
 
 
 @router.post("/{course_id}/generate-videos")

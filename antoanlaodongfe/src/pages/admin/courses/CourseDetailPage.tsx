@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Box, Typography, Card, CardContent, Button, Chip, Divider,
@@ -12,6 +12,7 @@ import {
   ArrowBack, CheckCircle, Cancel, Delete, Edit, AccessTime,
   AutoAwesome, Image as ImageIcon, Refresh, ExpandMore,
   Videocam, OndemandVideo, Settings as SettingsIcon,
+  Upload, CloudUpload,
 } from '@mui/icons-material';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
@@ -155,6 +156,65 @@ export default function CourseDetailPage() {
     generateLessonVideoMutation.mutate(lessonOrder);
   };
 
+  // ===== Upload ảnh/video thủ công =====
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingUploadLesson, setPendingUploadLesson] = useState<number | null>(null);
+  const [uploadingImageLesson, setUploadingImageLesson] = useState<number | null>(null);
+  const [uploadingVideoLesson, setUploadingVideoLesson] = useState<number | null>(null);
+
+  const uploadImageMut = useMutation({
+    mutationFn: ({ order, file }: { order: number; file: File }) =>
+      courseApi.uploadLessonImage(courseId || '', order, file),
+    onSuccess: (data) => {
+      enqueueSnackbar(`Đã tải ảnh cho bài ${data.lesson_order}`, { variant: 'success' });
+      qc.invalidateQueries({ queryKey: ['course', courseId] });
+      setUploadingImageLesson(null);
+    },
+    onError: (err) => {
+      enqueueSnackbar(`Lỗi tải ảnh: ${err instanceof Error ? err.message : 'Không xác định'}`, { variant: 'error' });
+      setUploadingImageLesson(null);
+    },
+  });
+
+  const uploadVideoMut = useMutation({
+    mutationFn: ({ order, file }: { order: number; file: File }) =>
+      courseApi.uploadLessonVideo(courseId || '', order, file),
+    onSuccess: (data) => {
+      enqueueSnackbar(`Đã tải video cho bài ${data.lesson_order}`, { variant: 'success' });
+      qc.invalidateQueries({ queryKey: ['course', courseId] });
+      setUploadingVideoLesson(null);
+    },
+    onError: (err) => {
+      enqueueSnackbar(`Lỗi tải video: ${err instanceof Error ? err.message : 'Không xác định'}`, { variant: 'error' });
+      setUploadingVideoLesson(null);
+    },
+  });
+
+  const triggerUploadImage = (lessonOrder: number) => {
+    setPendingUploadLesson(lessonOrder);
+    imageInputRef.current?.click();
+  };
+  const triggerUploadVideo = (lessonOrder: number) => {
+    setPendingUploadLesson(lessonOrder);
+    videoInputRef.current?.click();
+  };
+
+  const onImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f || pendingUploadLesson == null) return;
+    setUploadingImageLesson(pendingUploadLesson);
+    uploadImageMut.mutate({ order: pendingUploadLesson, file: f });
+  };
+  const onVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f || pendingUploadLesson == null) return;
+    setUploadingVideoLesson(pendingUploadLesson);
+    uploadVideoMut.mutate({ order: pendingUploadLesson, file: f });
+  };
+
   // Config state
   const [showConfigDialog, setShowConfigDialog] = useState(false);
   const [imageConfig, setImageConfig] = useState<ImageGenConfig>({
@@ -210,6 +270,15 @@ export default function CourseDetailPage() {
 
   return (
     <>
+      <input
+        type="file" accept="image/*" hidden ref={imageInputRef}
+        onChange={onImageFileChange}
+      />
+      <input
+        type="file" accept="video/*" hidden ref={videoInputRef}
+        onChange={onVideoFileChange}
+      />
+
       <PageHeader
         title={course.title}
         action={
@@ -415,9 +484,9 @@ export default function CourseDetailPage() {
               </AccordionSummary>
               <AccordionDetails sx={{ pt: 2.5, pb: 3, px: 3 }}>
                 {/* Ảnh minh họa */}
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 2, flexWrap: 'wrap' }}>
                   {lesson.image_url ? (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                       <Box
                         component="img"
                         src={imageUrl(lesson.image_url)}
@@ -434,34 +503,56 @@ export default function CourseDetailPage() {
                         }}
                         onClick={() => window.open(imageUrl(lesson.image_url!), '_blank')}
                       />
-                      <Tooltip title="Sinh lại ảnh">
-                        <IconButton
-                          size="small"
-                          onClick={() => handleGenerateLessonImage(lesson.order)}
-                          disabled={generatingLesson === lesson.order}
-                        >
-                          {generatingLesson === lesson.order ? <CircularProgress size={16} /> : <Refresh fontSize="small" />}
-                        </IconButton>
-                      </Tooltip>
+                      <Stack spacing={0.5}>
+                        <Tooltip title="Sinh lại ảnh bằng AI">
+                          <IconButton
+                            size="small"
+                            onClick={() => handleGenerateLessonImage(lesson.order)}
+                            disabled={generatingLesson === lesson.order}
+                          >
+                            {generatingLesson === lesson.order ? <CircularProgress size={16} /> : <Refresh fontSize="small" />}
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Tải ảnh thủ công">
+                          <IconButton
+                            size="small"
+                            onClick={() => triggerUploadImage(lesson.order)}
+                            disabled={uploadingImageLesson === lesson.order}
+                          >
+                            {uploadingImageLesson === lesson.order ? <CircularProgress size={16} /> : <CloudUpload fontSize="small" />}
+                          </IconButton>
+                        </Tooltip>
+                      </Stack>
                     </Box>
                   ) : (
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      color="secondary"
-                      startIcon={generatingLesson === lesson.order ? <CircularProgress size={16} /> : <ImageIcon />}
-                      onClick={() => handleGenerateLessonImage(lesson.order)}
-                      disabled={generatingLesson === lesson.order}
-                    >
-                      {generatingLesson === lesson.order ? 'Đang sinh...' : 'Sinh ảnh minh họa'}
-                    </Button>
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="secondary"
+                        startIcon={generatingLesson === lesson.order ? <CircularProgress size={16} /> : <ImageIcon />}
+                        onClick={() => handleGenerateLessonImage(lesson.order)}
+                        disabled={generatingLesson === lesson.order}
+                      >
+                        {generatingLesson === lesson.order ? 'Đang sinh...' : 'Sinh ảnh (AI)'}
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={uploadingImageLesson === lesson.order ? <CircularProgress size={16} /> : <Upload />}
+                        onClick={() => triggerUploadImage(lesson.order)}
+                        disabled={uploadingImageLesson === lesson.order}
+                      >
+                        {uploadingImageLesson === lesson.order ? 'Đang tải...' : 'Tải ảnh lên'}
+                      </Button>
+                    </Stack>
                   )}
                 </Box>
 
                 {/* Video minh họa */}
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 2, flexWrap: 'wrap' }}>
                   {lesson.video_url ? (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                       <Box
                         component="video"
                         src={lesson.video_url}
@@ -475,27 +566,49 @@ export default function CourseDetailPage() {
                           borderColor: 'divider',
                         }}
                       />
-                      <Tooltip title="Sinh lại video">
-                        <IconButton
-                          size="small"
-                          onClick={() => handleGenerateLessonVideo(lesson.order)}
-                          disabled={generatingVideoLesson === lesson.order}
-                        >
-                          {generatingVideoLesson === lesson.order ? <CircularProgress size={16} /> : <Refresh fontSize="small" />}
-                        </IconButton>
-                      </Tooltip>
+                      <Stack spacing={0.5}>
+                        <Tooltip title="Sinh lại video bằng AI">
+                          <IconButton
+                            size="small"
+                            onClick={() => handleGenerateLessonVideo(lesson.order)}
+                            disabled={generatingVideoLesson === lesson.order}
+                          >
+                            {generatingVideoLesson === lesson.order ? <CircularProgress size={16} /> : <Refresh fontSize="small" />}
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Tải video thủ công">
+                          <IconButton
+                            size="small"
+                            onClick={() => triggerUploadVideo(lesson.order)}
+                            disabled={uploadingVideoLesson === lesson.order}
+                          >
+                            {uploadingVideoLesson === lesson.order ? <CircularProgress size={16} /> : <CloudUpload fontSize="small" />}
+                          </IconButton>
+                        </Tooltip>
+                      </Stack>
                     </Box>
                   ) : (
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      color="info"
-                      startIcon={generatingVideoLesson === lesson.order ? <CircularProgress size={16} /> : <OndemandVideo />}
-                      onClick={() => handleGenerateLessonVideo(lesson.order)}
-                      disabled={generatingVideoLesson === lesson.order}
-                    >
-                      {generatingVideoLesson === lesson.order ? 'Đang sinh...' : 'Sinh video minh họa'}
-                    </Button>
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="info"
+                        startIcon={generatingVideoLesson === lesson.order ? <CircularProgress size={16} /> : <OndemandVideo />}
+                        onClick={() => handleGenerateLessonVideo(lesson.order)}
+                        disabled={generatingVideoLesson === lesson.order}
+                      >
+                        {generatingVideoLesson === lesson.order ? 'Đang sinh...' : 'Sinh video (AI)'}
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={uploadingVideoLesson === lesson.order ? <CircularProgress size={16} /> : <Upload />}
+                        onClick={() => triggerUploadVideo(lesson.order)}
+                        disabled={uploadingVideoLesson === lesson.order}
+                      >
+                        {uploadingVideoLesson === lesson.order ? 'Đang tải...' : 'Tải video lên'}
+                      </Button>
+                    </Stack>
                   )}
                 </Box>
 

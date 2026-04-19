@@ -37,8 +37,8 @@ export default function MyCoursesPage() {
   return (
     <>
       <PageHeader
-        title="Khóa học của tôi"
-        subtitle="Các khóa học được giao theo phòng ban, nghề và bậc tay nghề của bạn"
+        title="Khóa học"
+        subtitle="Các khóa học được giao. Khóa có dấu * (đỏ) là bắt buộc phải hoàn thành."
       />
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 3 }}>
@@ -75,7 +75,17 @@ export default function MyCoursesPage() {
                           )}
                         </Stack>
                       </Stack>
-                      <Typography variant="h6" gutterBottom>{c.title}</Typography>
+                      <Typography variant="h6" gutterBottom>
+                        {c.title}
+                        {c.is_mandatory && (
+                          <Box component="span" sx={{
+                            ml: 0.5, color: '#c62828',
+                            fontWeight: 700, fontSize: '1.25em', verticalAlign: 'top',
+                          }} title="Khóa học bắt buộc">
+                            *
+                          </Box>
+                        )}
+                      </Typography>
                       <Typography variant="caption" color="text.secondary" display="block">
                         {trainingGroupLabels[c.training_group]}
                       </Typography>

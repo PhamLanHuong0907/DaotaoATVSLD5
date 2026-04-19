@@ -4,17 +4,35 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Box, Card, CardContent, Typography, Stack, Button, LinearProgress, Chip,
   List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider, Paper, Alert,
+  Dialog, DialogTitle, DialogContent, DialogActions, Radio, RadioGroup, FormControlLabel,
+  CircularProgress,
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import {
   CheckCircle, RadioButtonUnchecked, ArrowBack, ArrowForward, Done, AccessTime,
-  PlayCircleOutline,
+  PlayCircleOutline, AutoAwesome, Quiz, EmojiEvents,
 } from '@mui/icons-material';
 import { useSnackbar } from 'notistack';
 
 import PageHeader from '@/components/common/PageHeader';
 import { courseApi } from '@/api/courseApi';
 import { lessonProgressApi, type LessonProgress } from '@/api/lessonProgressApi';
+import { studyApi, type PracticeQuestion } from '@/api/studyApi';
+
+const FINAL_TEST_KEY = 'course-final-test-pass';
+function isCourseFinallyComplete(courseId: string): boolean {
+  try {
+    const m = JSON.parse(localStorage.getItem(FINAL_TEST_KEY) || '{}');
+    return Boolean(m[courseId]);
+  } catch { return false; }
+}
+function markCourseFinallyComplete(courseId: string, score: number) {
+  try {
+    const m = JSON.parse(localStorage.getItem(FINAL_TEST_KEY) || '{}');
+    m[courseId] = { passed: true, score, at: new Date().toISOString() };
+    localStorage.setItem(FINAL_TEST_KEY, JSON.stringify(m));
+  } catch { /* ignore */ }
+}
 
 function formatDuration(seconds: number): string {
   if (seconds < 60) return `${seconds}s`;
@@ -105,6 +123,10 @@ export default function CourseStudyPage() {
   const totalCount = sortedLessons.length;
   const percent = totalCount ? Math.round((completedCount / totalCount) * 100) : 0;
 
+  const allLessonsRead = totalCount > 0 && completedCount >= totalCount;
+  const [finalTestOpen, setFinalTestOpen] = useState(false);
+  const [finalPassed, setFinalPassed] = useState(() => isCourseFinallyComplete(courseId));
+
   const goPrev = () => {
     if (currentIndex > 0) setCurrentOrder(sortedLessons[currentIndex - 1].order);
   };
@@ -137,6 +159,25 @@ export default function CourseStudyPage() {
           sx={{ height: 8, borderRadius: 4 }}
         />
       </Box>
+
+      {allLessonsRead && (finalPassed ? (
+        <Alert severity="success" icon={<EmojiEvents />} sx={{ mb: 3 }}>
+          Bạn đã hoàn thành khóa học này qua bài kiểm tra AI.
+        </Alert>
+      ) : (
+        <Alert
+          severity="info" icon={<AutoAwesome />}
+          sx={{ mb: 3 }}
+          action={
+            <Button size="small" variant="contained" startIcon={<Quiz />}
+              onClick={() => setFinalTestOpen(true)}>
+              Làm bài kiểm tra AI
+            </Button>
+          }
+        >
+          Bạn đã đọc hết {totalCount} bài học! Làm bài kiểm tra AI (≥ 60%) để hoàn thành khóa học.
+        </Alert>
+      ))}
 
       <Grid container spacing={3}>
         {/* Lessons sidebar */}
@@ -280,6 +321,141 @@ export default function CourseStudyPage() {
           )}
         </Grid>
       </Grid>
+
+      {finalTestOpen && course && (
+        <FinalAITestDialog
+          courseTitle={course.title}
+          occupation={course.occupation}
+          skillLevel={course.skill_level}
+          onClose={() => setFinalTestOpen(false)}
+          onPass={(score) => {
+            markCourseFinallyComplete(courseId, score);
+            setFinalPassed(true);
+            setFinalTestOpen(false);
+            enqueueSnackbar('Chúc mừng! Bạn đã hoàn thành khóa học', { variant: 'success' });
+            qc.invalidateQueries({ queryKey: ['my-course-summaries'] });
+          }}
+        />
+      )}
     </>
+  );
+}
+
+interface FinalTestProps {
+  courseTitle: string;
+  occupation: string;
+  skillLevel: number;
+  onClose: () => void;
+  onPass: (score: number) => void;
+}
+
+function FinalAITestDialog({ courseTitle, occupation, skillLevel, onClose, onPass }: FinalTestProps) {
+  const { enqueueSnackbar } = useSnackbar();
+  const [questions, setQuestions] = useState<PracticeQuestion[]>([]);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [submitted, setSubmitted] = useState(false);
+
+  const gen = useMutation({
+    mutationFn: () => studyApi.practiceQuestions({
+      topic: courseTitle,
+      occupation,
+      skill_level: skillLevel,
+      count: 5,
+    }),
+    onSuccess: (r) => setQuestions(r.questions),
+    onError: (e: Error) => enqueueSnackbar(`Không tạo được bài kiểm tra: ${e.message}`, { variant: 'error' }),
+  });
+
+  useEffect(() => { gen.mutate(); /* eslint-disable-line */ }, []);
+
+  const correctCount = questions.reduce((s, q, i) => {
+    const chosen = answers[i];
+    const correct = q.options?.find((o) => o.is_correct)?.label;
+    return s + (chosen === correct ? 1 : 0);
+  }, 0);
+  const percent = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
+  const passed = percent >= 60;
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="md" scroll="paper">
+      <DialogTitle>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <AutoAwesome color="primary" />
+          Bài kiểm tra AI — {courseTitle}
+        </Stack>
+      </DialogTitle>
+      <DialogContent dividers>
+        {gen.isPending ? (
+          <Stack alignItems="center" spacing={2} sx={{ py: 6 }}>
+            <CircularProgress />
+            <Typography variant="body2" color="text.secondary">
+              Đang tạo câu hỏi từ nội dung khóa học...
+            </Typography>
+          </Stack>
+        ) : questions.length === 0 ? (
+          <Alert severity="warning">Không có câu hỏi. Thử lại sau.</Alert>
+        ) : (
+          <Stack spacing={3}>
+            {submitted && (
+              <Alert severity={passed ? 'success' : 'warning'}>
+                Điểm: <b>{correctCount}/{questions.length}</b> ({percent}%) —{' '}
+                {passed ? 'Đạt! Khóa học sẽ được đánh dấu hoàn thành.' : 'Chưa đạt (cần ≥ 60%). Hãy ôn lại và thử lại.'}
+              </Alert>
+            )}
+            {questions.map((q, i) => {
+              const correct = q.options?.find((o) => o.is_correct)?.label;
+              const chosen = answers[i];
+              return (
+                <Paper key={i} variant="outlined" sx={{ p: 2 }}>
+                  <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 1.5 }}>
+                    Câu {i + 1}. {q.content}
+                  </Typography>
+                  <RadioGroup
+                    value={chosen ?? ''}
+                    onChange={(e) => !submitted && setAnswers({ ...answers, [i]: e.target.value })}
+                  >
+                    {q.options?.map((o) => (
+                      <FormControlLabel
+                        key={o.label} value={o.label}
+                        control={<Radio />}
+                        label={<span>
+                          <b>{o.label}.</b> {o.text}
+                          {submitted && o.label === correct && (
+                            <Chip size="small" color="success" label="Đáp án đúng" sx={{ ml: 1 }} />
+                          )}
+                          {submitted && o.label === chosen && chosen !== correct && (
+                            <Chip size="small" color="error" label="Bạn chọn" sx={{ ml: 1 }} />
+                          )}
+                        </span>}
+                      />
+                    ))}
+                  </RadioGroup>
+                  {submitted && q.explanation && (
+                    <Alert severity="info" sx={{ mt: 1 }}>
+                      <b>Giải thích:</b> {q.explanation}
+                    </Alert>
+                  )}
+                </Paper>
+              );
+            })}
+          </Stack>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Đóng</Button>
+        {!submitted && questions.length > 0 && (
+          <Button variant="contained"
+            disabled={Object.keys(answers).length < questions.length}
+            onClick={() => setSubmitted(true)}>
+            Nộp bài
+          </Button>
+        )}
+        {submitted && passed && (
+          <Button variant="contained" color="success" onClick={() => onPass(percent)}>
+            Hoàn thành khóa học
+          </Button>
+        )}
+      </DialogActions>
+    </Dialog>
   );
 }

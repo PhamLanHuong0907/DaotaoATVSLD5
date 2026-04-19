@@ -145,6 +145,29 @@ export const courseApi = {
 
   generateLessonVideo: (courseId: string, lessonOrder: number, config?: VideoGenConfig) =>
     apiClient.post<GenerateLessonVideoResponse>(`/courses/${courseId}/lessons/${lessonOrder}/generate-video`, config).then((r) => r.data),
+
+  uploadLessonImage: (courseId: string, lessonOrder: number, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return apiClient.post<{ lesson_order: number; lesson_title: string; image_url: string }>(
+      `/courses/${courseId}/lessons/${lessonOrder}/upload-image`, fd,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    ).then((r) => r.data);
+  },
+
+  uploadLessonVideo: (courseId: string, lessonOrder: number, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return apiClient.post<{ lesson_order: number; lesson_title: string; video_url: string }>(
+      `/courses/${courseId}/lessons/${lessonOrder}/upload-video`, fd,
+      { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 300000 },
+    ).then((r) => r.data);
+  },
+
+  clearLessonMedia: (courseId: string, lessonOrder: number, kind: 'image' | 'video') =>
+    apiClient.delete<{ success: boolean }>(
+      `/courses/${courseId}/lessons/${lessonOrder}/media`, { params: { kind } },
+    ).then((r) => r.data),
 };
 
 /** Video task trang thai tu BE (polling) */
