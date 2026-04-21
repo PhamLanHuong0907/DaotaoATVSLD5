@@ -81,7 +81,7 @@ export default function CourseOverview({ data }: Props) {
                         innerRadius={45} outerRadius={85} paddingAngle={3}>
                         {pieData.map((e, i) => <Cell key={i} fill={e.color} />)}
                       </Pie>
-                      <Tooltip formatter={(v: number) => [`${v} khóa`, '']} />
+                      <Tooltip formatter={(v) => [`${Number(v ?? 0)} khóa`, '']} />
                     </PieChart>
                   </ResponsiveContainer>
                 ) : (
@@ -162,7 +162,7 @@ export default function CourseOverview({ data }: Props) {
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
             <XAxis dataKey="month" tick={{ fontSize: 12 }} />
             <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 12 }} />
-            <Tooltip formatter={(v: number, n: string) => [`${v}%`, n]} />
+            <Tooltip formatter={(v, n) => [`${Number(v ?? 0)}%`, String(n)]} />
             <Legend />
             <Line type="monotone" dataKey="Tỷ lệ hoàn thành (%)" stroke="#1565c0" strokeWidth={2.5} dot={{ r: 4 }} />
           </LineChart>

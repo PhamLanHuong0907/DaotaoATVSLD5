@@ -29,6 +29,7 @@ const DocumentListPage = lazy(() => import('@/pages/admin/documents/DocumentList
 const DocumentDetailPage = lazy(() => import('@/pages/admin/documents/DocumentDetailPage'));
 const CourseListPage = lazy(() => import('@/pages/admin/courses/CourseListPage'));
 const CourseDetailPage = lazy(() => import('@/pages/admin/courses/CourseDetailPage'));
+const CourseDetailEditPage = lazy(() => import('@/pages/admin/courses/CourseDetailEditPage'));
 const QuestionListPage = lazy(() => import('@/pages/admin/questions/QuestionListPage'));
 const QuestionDetailPage = lazy(() => import('@/pages/admin/questions/QuestionDetailPage'));
 const UserListPage = lazy(() => import('@/pages/admin/users/UserListPage'));
@@ -141,6 +142,7 @@ export default function AppRouter() {
           <Route path="/admin/documents/:docId" element={<RequireRole roles={STAFF_ROLES}><DocumentDetailPage /></RequireRole>} />
           <Route path="/admin/courses" element={<RequireRole roles={STAFF_ROLES}><CourseListPage /></RequireRole>} />
           <Route path="/admin/courses/:courseId" element={<RequireRole roles={STAFF_ROLES}><CourseDetailPage /></RequireRole>} />
+          <Route path="/admin/courses/:courseId/edit" element={<RequireRole roles={STAFF_ROLES}><CourseDetailEditPage /></RequireRole>} />
           <Route path="/admin/questions" element={<RequireRole roles={STAFF_ROLES}><QuestionListPage /></RequireRole>} />
           <Route path="/admin/questions/:questionId" element={<RequireRole roles={STAFF_ROLES}><QuestionDetailPage /></RequireRole>} />
 

@@ -46,7 +46,6 @@ import {
   Article as MyDocumentsIcon,
   LibraryBooks as MyCoursesIcon,
   AccountCircle,
-  EmojiObjects as PracticeIcon,
   Inbox as InboxIcon,
   Engineering as PracticalIcon,
   SmartToy as AITutorIcon,

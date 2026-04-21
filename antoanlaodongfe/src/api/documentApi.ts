@@ -124,4 +124,33 @@ export const documentApi = {
 
   uploadAndGenerateStream: (formData: FormData, onEvent: (event: StreamEvent) => void) =>
     streamUpload('/api/v1/documents/upload-and-generate-stream', formData, onEvent),
+
+  generateContentStream: async (docId: string, onEvent: (event: StreamEvent) => void) => {
+    const response = await fetch(`/api/v1/documents/${docId}/generate-content-stream`, {
+      method: 'POST',
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      let detail = 'Lỗi hệ thống';
+      try { detail = JSON.parse(text).detail || detail; } catch { /* ignore */ }
+      throw new Error(detail);
+    }
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            onEvent(JSON.parse(line.slice(6)) as StreamEvent);
+          } catch { /* skip malformed */ }
+        }
+      }
+    }
+  },
 };

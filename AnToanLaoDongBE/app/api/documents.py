@@ -180,6 +180,42 @@ async def upload_and_generate_stream(
     )
 
 
+@router.post("/{doc_id}/generate-content-stream")
+async def generate_content_from_existing_stream(doc_id: str):
+    """Sinh lại khóa học + câu hỏi từ 1 tài liệu ĐÃ CÓ (và đã duyệt).
+
+    Cho phép chạy lặp lại nhiều lần để admin tạo thêm bộ khóa học/câu hỏi
+    từ cùng 1 tài liệu. Yêu cầu tài liệu đã được phê duyệt.
+    """
+    from app.services.auto_generate_service import upload_and_auto_generate_stream
+    from app.services import document_service
+    from app.models.enums import ApprovalStatus
+
+    doc = await document_service.get_document(doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu")
+    if doc.status != ApprovalStatus.APPROVED:
+        raise HTTPException(
+            status_code=400,
+            detail="Chỉ có thể tạo nội dung từ tài liệu đã phê duyệt",
+        )
+    if not doc.extracted_text:
+        raise HTTPException(
+            status_code=400,
+            detail="Tài liệu không có nội dung text để phân tích",
+        )
+
+    return StreamingResponse(
+        upload_and_auto_generate_stream(doc),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 @router.get("", response_model=PaginatedResponse[DocumentListResponse])
 async def list_documents(
     document_type: Optional[DocumentType] = None,

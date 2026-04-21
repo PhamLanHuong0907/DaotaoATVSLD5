@@ -250,6 +250,21 @@ export default function DocumentListPage() {
     }
   };
 
+  const startGenerateFromExisting = async (docId: string) => {
+    resetStreamState();
+    setUploadMode('generate');
+    setUploadDialogOpen(true);
+    setStreaming(true);
+    try {
+      await documentApi.generateContentStream(docId, handleStreamEvent);
+      qc.invalidateQueries({ queryKey: ['documents'] });
+      qc.invalidateQueries({ queryKey: ['courses'] });
+      qc.invalidateQueries({ queryKey: ['questions'] });
+    } catch (err) {
+      setStreamError(err instanceof Error ? err.message : 'Lỗi không xác định');
+    }
+  };
+
   const handleFilterChange = (setter: (val: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setter(e.target.value);
     setPage(1);
@@ -392,6 +407,17 @@ export default function DocumentListPage() {
                     <TableCell align="center">
                       <Tooltip title="Xem chi tiết"><IconButton size="small" color="primary" onClick={() => navigate(`/admin/documents/${doc.id}`)}><Visibility fontSize="small" /></IconButton></Tooltip>
                       <Tooltip title="Tải xuống"><IconButton size="small" href={documentApi.downloadUrl(doc.id)} target="_blank"><Download fontSize="small" /></IconButton></Tooltip>
+                      <Tooltip title={doc.status === 'approved' ? 'Tạo nội dung bằng AI từ tài liệu này' : 'Chỉ khả dụng khi tài liệu đã phê duyệt'}>
+                        <span>
+                          <IconButton
+                            size="small" color="secondary"
+                            disabled={doc.status !== 'approved' || streaming}
+                            onClick={() => startGenerateFromExisting(doc.id)}
+                          >
+                            <AutoAwesome fontSize="small" />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
                       <Tooltip title="Xoá"><IconButton size="small" color="error" onClick={() => setDeleteId(doc.id)}><Delete fontSize="small" /></IconButton></Tooltip>
                     </TableCell>
                   </TableRow>

@@ -82,6 +82,10 @@ export interface CourseResponse {
   updated_at: string;
   assigned_department_ids?: string[];
   is_mandatory?: boolean;
+  source_document_ids?: string[];
+  ai_generated?: boolean;
+  ai_model?: string | null;
+  ai_generated_at?: string | null;
 }
 
 export interface CourseListFilters {

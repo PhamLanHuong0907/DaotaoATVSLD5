@@ -171,7 +171,7 @@ export default function ExamOverview({ data }: Props) {
                             <Cell key={i} fill={SCORE_COLORS[i % SCORE_COLORS.length]} />
                           ))}
                         </Pie>
-                        <Tooltip formatter={(v: number, n: string) => [`${v} thí sinh`, n]} />
+                        <Tooltip formatter={(v, n) => [`${Number(v ?? 0)} thí sinh`, String(n)]} />
                         <Legend />
                       </PieChart>
                     </ResponsiveContainer>

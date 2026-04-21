@@ -1,9 +1,49 @@
 import os
 import math
+import logging
 
+import pdfplumber
 from PyPDF2 import PdfReader
 from docx import Document as DocxDocument
 from openpyxl import load_workbook
+
+logger = logging.getLogger(__name__)
+
+
+def _rows_to_markdown_table(rows: list[list]) -> str:
+    """Convert a 2D list of cell values into a GitHub-flavored Markdown table.
+
+    Empty / None cells → blank. Trims whitespace and escapes pipes.
+    Returns '' if fewer than 2 rows (not a useful table).
+    """
+    clean_rows: list[list[str]] = []
+    for r in rows:
+        cells = []
+        for c in r:
+            s = "" if c is None else str(c).replace("|", "\\|").replace("\n", " ").strip()
+            cells.append(s)
+        clean_rows.append(cells)
+
+    # Normalize column count
+    max_cols = max((len(r) for r in clean_rows), default=0)
+    if max_cols < 2 or len(clean_rows) < 2:
+        return ""
+
+    for r in clean_rows:
+        while len(r) < max_cols:
+            r.append("")
+
+    header = clean_rows[0]
+    sep = ["---"] * max_cols
+    body = clean_rows[1:]
+
+    lines = [
+        "| " + " | ".join(header) + " |",
+        "| " + " | ".join(sep) + " |",
+    ]
+    for r in body:
+        lines.append("| " + " | ".join(r) + " |")
+    return "\n".join(lines)
 
 
 class ParseResult:
@@ -111,34 +151,119 @@ class FileParser:
 
     @staticmethod
     def _extract_pdf(file_path: str) -> ParseResult:
-        reader = PdfReader(file_path)
-        pages = []
-        for i, page in enumerate(reader.pages):
-            text = page.extract_text()
-            if text and text.strip():
-                pages.append(f"[Trang {i + 1}]\n{text}")
-        return ParseResult(pages=pages, page_count=len(reader.pages))
+        """Trích văn bản + bảng (dưới dạng Markdown) từ PDF bằng pdfplumber.
+
+        Chiến lược:
+          - Dò bảng với pdfplumber.find_tables() → convert sang Markdown.
+          - Lấy text còn lại của trang, loại bỏ vùng đã dùng cho bảng.
+          - Fallback về PyPDF2 nếu pdfplumber lỗi.
+        """
+        pages: list[str] = []
+        try:
+            with pdfplumber.open(file_path) as pdf:
+                for i, page in enumerate(pdf.pages):
+                    parts: list[str] = []
+
+                    # 1) Bảng → Markdown (chèn vào đúng vị trí top-down)
+                    tables = []
+                    try:
+                        raw_tables = page.find_tables()
+                        for t in raw_tables:
+                            rows = t.extract()
+                            md = _rows_to_markdown_table(rows or [])
+                            if md:
+                                tables.append({"top": t.bbox[1], "md": md, "bbox": t.bbox})
+                    except Exception as e:
+                        logger.debug(f"PDF table detection failed p{i+1}: {e}")
+                        tables = []
+
+                    # 2) Text thô (loại vùng có bảng)
+                    try:
+                        if tables:
+                            # Loại vùng có bảng khỏi text chính
+                            bboxes = [t["bbox"] for t in tables]
+                            non_table = page
+                            for bbox in bboxes:
+                                try:
+                                    non_table = non_table.outside_bbox(bbox)
+                                except Exception:
+                                    pass
+                            page_text = non_table.extract_text() or ""
+                        else:
+                            page_text = page.extract_text() or ""
+                    except Exception as e:
+                        logger.debug(f"pdfplumber extract_text failed p{i+1}: {e}")
+                        page_text = ""
+
+                    page_text = page_text.strip()
+
+                    # 3) Ghép text + bảng (bảng ở cuối trang để không vỡ dòng)
+                    content = ""
+                    if page_text:
+                        content = page_text
+                    if tables:
+                        tables.sort(key=lambda x: x["top"])
+                        table_blocks = "\n\n".join(t["md"] for t in tables)
+                        content = f"{content}\n\n{table_blocks}" if content else table_blocks
+
+                    if content.strip():
+                        pages.append(f"[Trang {i + 1}]\n{content}")
+
+                page_count = len(pdf.pages)
+        except Exception as e:
+            logger.warning(f"pdfplumber failed, fallback PyPDF2: {e}")
+            reader = PdfReader(file_path)
+            pages = []
+            for i, page in enumerate(reader.pages):
+                text = page.extract_text()
+                if text and text.strip():
+                    pages.append(f"[Trang {i + 1}]\n{text}")
+            page_count = len(reader.pages)
+
+        return ParseResult(pages=pages, page_count=page_count)
 
     @staticmethod
     def _extract_docx(file_path: str) -> ParseResult:
+        """Trích đoạn văn + bảng (Markdown) từ DOCX theo đúng thứ tự xuất hiện."""
         doc = DocxDocument(file_path)
-        # Group paragraphs into "pages" of ~2000 chars each (DOCX has no real pages)
-        all_paragraphs = [p.text for p in doc.paragraphs if p.text.strip()]
 
+        # Duyệt body theo thứ tự XML để giữ đúng xen kẽ paragraph/table
+        from docx.oxml.ns import qn
+        body = doc.element.body
+        para_map = {p._p: p for p in doc.paragraphs}
+        table_map = {t._tbl: t for t in doc.tables}
+
+        blocks: list[str] = []
+        for child in body.iterchildren():
+            if child.tag == qn("w:p"):
+                p = para_map.get(child)
+                if p is None:
+                    continue
+                text = p.text.strip()
+                if text:
+                    blocks.append(text)
+            elif child.tag == qn("w:tbl"):
+                tbl = table_map.get(child)
+                if tbl is None:
+                    continue
+                rows = [[cell.text for cell in row.cells] for row in tbl.rows]
+                md = _rows_to_markdown_table(rows)
+                if md:
+                    blocks.append(md)
+
+        # Nhóm khoảng 2000 ký tự thành 1 "trang"
         pages = []
-        current_page = []
+        current_page: list[str] = []
         current_size = 0
         page_num = 1
-
-        for para in all_paragraphs:
-            current_page.append(para)
-            current_size += len(para)
+        for blk in blocks:
+            current_page.append(blk)
+            current_size += len(blk)
             if current_size >= 2000:
                 pages.append(f"[Phần {page_num}]\n" + "\n\n".join(current_page))
                 current_page = []
                 current_size = 0
                 page_num += 1
-
         if current_page:
             pages.append(f"[Phần {page_num}]\n" + "\n\n".join(current_page))
 
@@ -150,14 +275,10 @@ class FileParser:
         pages = []
         for sheet_name in wb.sheetnames:
             ws = wb[sheet_name]
-            rows_text = []
-            for row in ws.iter_rows(values_only=True):
-                cells = [str(cell) if cell is not None else "" for cell in row]
-                line = " | ".join(cells).strip()
-                if line and not all(c in "| " for c in line):
-                    rows_text.append(line)
-            if rows_text:
-                pages.append(f"[Sheet: {sheet_name}]\n" + "\n".join(rows_text))
+            rows = [list(row) for row in ws.iter_rows(values_only=True) if any(c is not None for c in row)]
+            md = _rows_to_markdown_table(rows)
+            if md:
+                pages.append(f"[Sheet: {sheet_name}]\n{md}")
         wb.close()
         return ParseResult(pages=pages)
 

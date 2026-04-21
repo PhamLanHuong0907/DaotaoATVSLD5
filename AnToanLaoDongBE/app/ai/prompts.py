@@ -28,6 +28,15 @@ Nguyên tắc:
   + Giữ lại tất cả: số liệu, quy định, điều khoản luật, quy trình, ví dụ, danh sách trong tài liệu gốc
   + Nếu tài liệu gốc có 1000 từ về một chủ đề, bài học phải có ít nhất 900-1000 từ về chủ đề đó
   + Chỉ được thêm tiêu đề phụ, đánh số, xuống dòng để dễ đọc hơn - KHÔNG thêm/bớt nội dung
+- *** NGUYÊN TẮC GIỮ BẢNG ***:
+  + Nếu tài liệu nguồn có bảng (đã được chuyển sang Markdown table trong phần NỘI DUNG),
+    PHẢI GIỮ NGUYÊN bảng đó trong "theory" hoặc "safety_notes" bằng đúng cú pháp Markdown table:
+      | Cột 1 | Cột 2 | Cột 3 |
+      | --- | --- | --- |
+      | ô | ô | ô |
+  + KHÔNG được biến bảng thành văn xuôi hay danh sách rời rạc.
+  + Nếu cần giải thích, viết văn bản TRƯỚC/SAU bảng, không trộn vào trong bảng.
+  + Dùng Markdown headings (#, ##), **bold**, danh sách bullet khi cần để nội dung dễ đọc.
 - PHÙ HỢP VỚI NGÀNH NGHỀ được yêu cầu - tình huống, ví dụ, thuật ngữ phải đúng ngành
 - Phù hợp với bậc thợ được yêu cầu
 - Cấu trúc bài học: lý thuyết → tình huống thực tế → lưu ý an toàn
@@ -170,6 +179,15 @@ Nguyên tắc:
   + Giữ lại tất cả: số liệu, quy định, điều khoản luật, quy trình, ví dụ, danh sách trong tài liệu gốc
   + Nếu tài liệu gốc có 1000 từ về một chủ đề, bài học phải có ít nhất 900-1000 từ về chủ đề đó
   + Chỉ được thêm tiêu đề phụ, đánh số, xuống dòng để dễ đọc hơn - KHÔNG thêm/bớt nội dung
+- *** NGUYÊN TẮC GIỮ BẢNG ***:
+  + Nếu tài liệu nguồn có bảng (đã được chuyển sang Markdown table trong phần NỘI DUNG),
+    PHẢI GIỮ NGUYÊN bảng đó trong "theory" hoặc "safety_notes" bằng đúng cú pháp Markdown table:
+      | Cột 1 | Cột 2 | Cột 3 |
+      | --- | --- | --- |
+      | ô | ô | ô |
+  + KHÔNG được biến bảng thành văn xuôi hay danh sách rời rạc.
+  + Nếu cần giải thích, viết văn bản TRƯỚC/SAU bảng, không trộn vào trong bảng.
+  + Dùng Markdown headings (#, ##), **bold**, danh sách bullet khi cần để nội dung dễ đọc.
 - PHÙ HỢP VỚI NGÀNH NGHỀ được yêu cầu - tình huống, ví dụ, thuật ngữ phải đúng ngành
 - Scenario phải mô tả tình huống cụ thể, sinh động, đúng bối cảnh ngành nghề (ít nhất 200-500 từ)
 - Safety_notes phải liệt kê ĐẦY ĐỦ TẤT CẢ các điểm an toàn từ tài liệu gốc, không bỏ sót

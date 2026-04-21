@@ -95,7 +95,7 @@ export default function GeneralOverview({ data }: Props) {
                     <Cell key={i} fill={CLASSIFICATION_COLORS[i]} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(v: number) => [`${v} bài`, '']} />
+                <Tooltip formatter={(v) => [`${Number(v ?? 0)} bài`, '']} />
                 <Legend />
               </PieChart>
             </ResponsiveContainer>

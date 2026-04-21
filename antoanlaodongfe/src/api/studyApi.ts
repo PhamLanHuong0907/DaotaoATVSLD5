@@ -1,7 +1,7 @@
 import apiClient from './client';
 
 export interface StudyMaterialsResponse {
-  courses: { id: string; title: string; description: string; occupation: string; skill_level: number; training_group: string; lesson_count: number }[];
+  courses: { id: string; title: string; description: string; occupation: string; skill_level: number; training_group: string; lesson_count: number; is_mandatory?: boolean }[];
   documents: { id: string; title: string; description: string; document_type: string; file_name: string }[];
 }
 

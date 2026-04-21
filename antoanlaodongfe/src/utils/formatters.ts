@@ -1,13 +1,25 @@
 import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+/** Parse an ISO string from the backend. If no timezone suffix is present,
+ * treat it as UTC (BE stores UTC in Mongo, some responses omit the Z). */
+function parseDate(date: string): dayjs.Dayjs {
+  const hasTz = /[zZ]|[+-]\d{2}:?\d{2}$/.test(date);
+  return hasTz ? dayjs(date) : dayjs.utc(date);
+}
 
 export function formatDate(date: string | null | undefined): string {
   if (!date) return '—';
-  return dayjs(date).format('DD/MM/YYYY');
+  return parseDate(date).local().format('DD/MM/YYYY');
 }
 
 export function formatDateTime(date: string | null | undefined): string {
   if (!date) return '—';
-  return dayjs(date).format('DD/MM/YYYY HH:mm');
+  return parseDate(date).local().format('DD/MM/YYYY HH:mm');
 }
 
 export function formatScore(score: number): string {

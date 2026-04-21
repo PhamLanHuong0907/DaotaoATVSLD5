@@ -1,18 +1,15 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Box, Typography, Card, CardContent, Button, Chip, Divider,
   TextField, Dialog, DialogTitle, DialogContent, DialogActions, Alert, Stack,
-  Paper, IconButton, Tooltip, LinearProgress, CircularProgress,
+  Paper,
   Accordion, AccordionSummary, AccordionDetails,
-  FormControl, InputLabel, Select, MenuItem, FormControlLabel, Switch,
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import {
   ArrowBack, CheckCircle, Cancel, Delete, Edit, AccessTime,
-  AutoAwesome, Image as ImageIcon, Refresh, ExpandMore,
-  Videocam, OndemandVideo, Settings as SettingsIcon,
-  Upload, CloudUpload,
+  AutoAwesome, Image as ImageIcon, ExpandMore,
 } from '@mui/icons-material';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
@@ -22,9 +19,10 @@ import LoadingOverlay from '@/components/common/LoadingOverlay';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
 import CourseAssignmentCard from '@/components/common/CourseAssignmentCard';
 import CourseProgressTable from '@/components/common/CourseProgressTable';
-import { courseApi, courseVideoTaskApi, type CourseResponse, type ImageGenConfig, type VideoGenConfig, type GenerateLessonVideoResponse, type GenerateVideosResponse } from '@/api/courseApi';
+import { courseApi, type CourseResponse } from '@/api/courseApi';
 import { trainingGroupLabels } from '@/utils/vietnameseLabels';
 import { formatDateTime } from '@/utils/formatters';
+import LessonMarkdown from '@/components/common/LessonMarkdown';
 import { useAuth } from '@/contexts/AuthContext';
 
 /** Build full image URL from the relative path returned by backend */
@@ -64,172 +62,6 @@ export default function CourseDetailPage() {
     },
   });
 
-  // Generate images for ALL lessons
-  const generateAllMutation = useMutation({
-    mutationFn: () => courseApi.generateImages(courseId || '', imageConfig),
-    onSuccess: (data) => {
-      enqueueSnackbar(`Đã sinh ảnh cho ${data.generated}/${data.total} bài học`, { variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['course', courseId] });
-    },
-    onError: (err) => {
-      enqueueSnackbar(`Lỗi sinh ảnh: ${err instanceof Error ? err.message : 'Không xác định'}`, { variant: 'error' });
-    },
-  });
-
-  // Generate image for a SINGLE lesson
-  const [generatingLesson, setGeneratingLesson] = useState<number | null>(null);
-  const generateLessonMutation = useMutation({
-    mutationFn: (lessonOrder: number) => courseApi.generateLessonImage(courseId || '', lessonOrder, imageConfig),
-    onSuccess: (data) => {
-      enqueueSnackbar(`Đã sinh ảnh cho bài ${data.lesson_order}: ${data.lesson_title}`, { variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['course', courseId] });
-      setGeneratingLesson(null);
-    },
-    onError: (err) => {
-      enqueueSnackbar(`Lỗi sinh ảnh: ${err instanceof Error ? err.message : 'Không xác định'}`, { variant: 'error' });
-      setGeneratingLesson(null);
-    },
-  });
-
-  const handleGenerateLessonImage = (lessonOrder: number) => {
-    setGeneratingLesson(lessonOrder);
-    generateLessonMutation.mutate(lessonOrder);
-  };
-
-  // Streaming state cho video generation
-  const [videoProgressLog, setVideoProgressLog] = useState<string[]>([]);
-  const [videoCurrentStep, setVideoCurrentStep] = useState<string>('');
-  const [generatingVideoLesson, setGeneratingVideoLesson] = useState<number | null>(null);
-
-  // Generate videos for ALL lessons (polling)
-  const generateAllVideosMutation = useMutation({
-    mutationFn: async (): Promise<GenerateVideosResponse> => {
-      setVideoProgressLog([]);
-      setVideoCurrentStep('Đang khởi tạo...');
-      return courseVideoTaskApi.generateAllVideos(
-        courseId || '', videoConfig,
-        (status) => {
-          setVideoCurrentStep(status.current_step);
-          setVideoProgressLog(status.progress.slice(-30));
-        },
-      );
-    },
-    onSuccess: (data) => {
-      enqueueSnackbar(`Đã sinh video cho ${data.generated}/${data.total} bài học`, { variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['course', courseId] });
-      setVideoCurrentStep('');
-    },
-    onError: (err) => {
-      enqueueSnackbar(`Lỗi sinh video: ${err instanceof Error ? err.message : 'Không xác định'}`, { variant: 'error' });
-      setVideoCurrentStep('');
-    },
-  });
-
-  // Generate video for a SINGLE lesson (polling)
-  const generateLessonVideoMutation = useMutation({
-    mutationFn: async (lessonOrder: number): Promise<GenerateLessonVideoResponse> => {
-      setVideoProgressLog([]);
-      setVideoCurrentStep('Đang khởi tạo...');
-      return courseVideoTaskApi.generateLessonVideo(
-        courseId || '', lessonOrder, videoConfig,
-        (status) => {
-          setVideoCurrentStep(status.current_step);
-          setVideoProgressLog(status.progress.slice(-30));
-        },
-      );
-    },
-    onSuccess: (data) => {
-      enqueueSnackbar(`Đã sinh video cho bài ${data.lesson_order}: ${data.lesson_title}`, { variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['course', courseId] });
-      setGeneratingVideoLesson(null);
-      setVideoCurrentStep('');
-    },
-    onError: (err) => {
-      enqueueSnackbar(`Lỗi sinh video: ${err instanceof Error ? err.message : 'Không xác định'}`, { variant: 'error' });
-      setGeneratingVideoLesson(null);
-      setVideoCurrentStep('');
-    },
-  });
-
-  const handleGenerateLessonVideo = (lessonOrder: number) => {
-    setGeneratingVideoLesson(lessonOrder);
-    generateLessonVideoMutation.mutate(lessonOrder);
-  };
-
-  // ===== Upload ảnh/video thủ công =====
-  const imageInputRef = useRef<HTMLInputElement | null>(null);
-  const videoInputRef = useRef<HTMLInputElement | null>(null);
-  const [pendingUploadLesson, setPendingUploadLesson] = useState<number | null>(null);
-  const [uploadingImageLesson, setUploadingImageLesson] = useState<number | null>(null);
-  const [uploadingVideoLesson, setUploadingVideoLesson] = useState<number | null>(null);
-
-  const uploadImageMut = useMutation({
-    mutationFn: ({ order, file }: { order: number; file: File }) =>
-      courseApi.uploadLessonImage(courseId || '', order, file),
-    onSuccess: (data) => {
-      enqueueSnackbar(`Đã tải ảnh cho bài ${data.lesson_order}`, { variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['course', courseId] });
-      setUploadingImageLesson(null);
-    },
-    onError: (err) => {
-      enqueueSnackbar(`Lỗi tải ảnh: ${err instanceof Error ? err.message : 'Không xác định'}`, { variant: 'error' });
-      setUploadingImageLesson(null);
-    },
-  });
-
-  const uploadVideoMut = useMutation({
-    mutationFn: ({ order, file }: { order: number; file: File }) =>
-      courseApi.uploadLessonVideo(courseId || '', order, file),
-    onSuccess: (data) => {
-      enqueueSnackbar(`Đã tải video cho bài ${data.lesson_order}`, { variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['course', courseId] });
-      setUploadingVideoLesson(null);
-    },
-    onError: (err) => {
-      enqueueSnackbar(`Lỗi tải video: ${err instanceof Error ? err.message : 'Không xác định'}`, { variant: 'error' });
-      setUploadingVideoLesson(null);
-    },
-  });
-
-  const triggerUploadImage = (lessonOrder: number) => {
-    setPendingUploadLesson(lessonOrder);
-    imageInputRef.current?.click();
-  };
-  const triggerUploadVideo = (lessonOrder: number) => {
-    setPendingUploadLesson(lessonOrder);
-    videoInputRef.current?.click();
-  };
-
-  const onImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    e.target.value = '';
-    if (!f || pendingUploadLesson == null) return;
-    setUploadingImageLesson(pendingUploadLesson);
-    uploadImageMut.mutate({ order: pendingUploadLesson, file: f });
-  };
-  const onVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    e.target.value = '';
-    if (!f || pendingUploadLesson == null) return;
-    setUploadingVideoLesson(pendingUploadLesson);
-    uploadVideoMut.mutate({ order: pendingUploadLesson, file: f });
-  };
-
-  // Config state
-  const [showConfigDialog, setShowConfigDialog] = useState(false);
-  const [imageConfig, setImageConfig] = useState<ImageGenConfig>({
-    model: 'dall-e-3',
-    size: '1024x1024',
-    quality: 'standard',
-  });
-  const [videoConfig, setVideoConfig] = useState<VideoGenConfig>({
-    model_name: 'kling-v1',
-    duration: '10',
-    mode: 'std',
-    aspect_ratio: '16:9',
-    sound: false,
-    num_segments: 3,
-  });
 
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -265,20 +97,9 @@ export default function CourseDetailPage() {
 
   const canReview = course.status === 'draft' || course.status === 'pending_review';
   const totalDuration = course.lessons?.reduce((sum, l) => sum + (l.duration_minutes || 0), 0) || 0;
-  const hasAnyImage = course.lessons?.some((l) => l.image_url);
-  const hasAnyVideo = course.lessons?.some((l) => l.video_url);
 
   return (
     <>
-      <input
-        type="file" accept="image/*" hidden ref={imageInputRef}
-        onChange={onImageFileChange}
-      />
-      <input
-        type="file" accept="video/*" hidden ref={videoInputRef}
-        onChange={onVideoFileChange}
-      />
-
       <PageHeader
         title={course.title}
         action={
@@ -290,29 +111,8 @@ export default function CourseDetailPage() {
 
       {/* Actions */}
       <Box sx={{ display: 'flex', gap: 1.5, mb: 3, flexWrap: 'wrap' }}>
-        <Button variant="outlined" startIcon={<Edit />} onClick={() => navigate(`/admin/courses/${courseId}/edit`)}>
+        <Button variant="contained" startIcon={<Edit />} onClick={() => navigate(`/admin/courses/${courseId}/edit`)}>
           Chỉnh sửa
-        </Button>
-        <Button variant="outlined" startIcon={<SettingsIcon />} onClick={() => setShowConfigDialog(true)}>
-          Cấu hình AI
-        </Button>
-        <Button
-          variant="outlined"
-          color="secondary"
-          startIcon={generateAllMutation.isPending ? <CircularProgress size={18} /> : <AutoAwesome />}
-          onClick={() => generateAllMutation.mutate()}
-          disabled={generateAllMutation.isPending || !course.lessons?.length}
-        >
-          {generateAllMutation.isPending ? 'Đang sinh ảnh...' : hasAnyImage ? 'Sinh lại ảnh tất cả' : 'Sinh ảnh minh họa (AI)'}
-        </Button>
-        <Button
-          variant="outlined"
-          color="secondary"
-          startIcon={generateAllVideosMutation.isPending ? <CircularProgress size={18} /> : <Videocam />}
-          onClick={() => generateAllVideosMutation.mutate()}
-          disabled={generateAllVideosMutation.isPending || !course.lessons?.length}
-        >
-          {generateAllVideosMutation.isPending ? 'Đang sinh video...' : hasAnyVideo ? 'Sinh lại video tất cả' : 'Sinh video minh họa (AI)'}
         </Button>
         {canReview && (
           <Button variant="contained" color="success" startIcon={<CheckCircle />} onClick={handleApprove} disabled={statusMutation.isPending}>
@@ -329,45 +129,9 @@ export default function CourseDetailPage() {
         </Button>
       </Box>
 
-      {/* Generate all images progress */}
-      {generateAllMutation.isPending && (
-        <Alert severity="info" sx={{ mb: 3 }} icon={<AutoAwesome />}>
-          <Typography variant="body2" fontWeight={500}>
-            Đang sinh ảnh minh họa cho {course.lessons?.length} bài học bằng AI (DALL-E 3)...
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            Mỗi bài học mất khoảng 10-20 giây. Vui lòng chờ.
-          </Typography>
-          <LinearProgress sx={{ mt: 1 }} />
-        </Alert>
-      )}
-
-      {/* Generate video progress (streaming) */}
-      {(generateAllVideosMutation.isPending || generateLessonVideoMutation.isPending) && (
-        <Alert severity="info" sx={{ mb: 3 }} icon={<Videocam />}>
-          <Typography variant="body2" fontWeight={600} gutterBottom>
-            Đang sinh video bằng AI (Kling + OpenAI TTS)
-          </Typography>
-          <Typography variant="body2" color="text.primary" sx={{ mt: 0.5, fontStyle: 'italic' }}>
-            {videoCurrentStep || 'Đang khởi tạo...'}
-          </Typography>
-          <LinearProgress sx={{ mt: 1, mb: 1 }} />
-          {videoProgressLog.length > 1 && (
-            <Box
-              sx={{
-                mt: 1, p: 1, bgcolor: 'grey.100', borderRadius: 1,
-                maxHeight: 150, overflow: 'auto',
-                fontFamily: 'monospace', fontSize: 11,
-              }}
-            >
-              {videoProgressLog.map((line, i) => (
-                <Box key={i} sx={{ color: i === videoProgressLog.length - 1 ? 'primary.main' : 'text.secondary' }}>
-                  ▸ {line}
-                </Box>
-              ))}
-            </Box>
-          )}
-        </Alert>
+      {/* Nguồn tài liệu tạo ra khóa học */}
+      {(course.source_document_ids?.length ?? 0) > 0 && (
+        <SourceDocumentsCard docIds={course.source_document_ids!} aiModel={course.ai_model} aiAt={course.ai_generated_at} />
       )}
 
       {/* Info Card */}
@@ -483,142 +247,45 @@ export default function CourseDetailPage() {
                 </Box>
               </AccordionSummary>
               <AccordionDetails sx={{ pt: 2.5, pb: 3, px: 3 }}>
-                {/* Ảnh minh họa */}
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-                  {lesson.image_url ? (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                      <Box
-                        component="img"
-                        src={imageUrl(lesson.image_url)}
-                        alt={lesson.title}
-                        sx={{
-                          width: 160,
-                          height: 160,
-                          objectFit: 'cover',
-                          borderRadius: 2,
-                          border: '1px solid',
-                          borderColor: 'divider',
-                          cursor: 'pointer',
-                          '&:hover': { opacity: 0.85 },
-                        }}
-                        onClick={() => window.open(imageUrl(lesson.image_url!), '_blank')}
-                      />
-                      <Stack spacing={0.5}>
-                        <Tooltip title="Sinh lại ảnh bằng AI">
-                          <IconButton
-                            size="small"
-                            onClick={() => handleGenerateLessonImage(lesson.order)}
-                            disabled={generatingLesson === lesson.order}
-                          >
-                            {generatingLesson === lesson.order ? <CircularProgress size={16} /> : <Refresh fontSize="small" />}
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Tải ảnh thủ công">
-                          <IconButton
-                            size="small"
-                            onClick={() => triggerUploadImage(lesson.order)}
-                            disabled={uploadingImageLesson === lesson.order}
-                          >
-                            {uploadingImageLesson === lesson.order ? <CircularProgress size={16} /> : <CloudUpload fontSize="small" />}
-                          </IconButton>
-                        </Tooltip>
-                      </Stack>
-                    </Box>
-                  ) : (
-                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="secondary"
-                        startIcon={generatingLesson === lesson.order ? <CircularProgress size={16} /> : <ImageIcon />}
-                        onClick={() => handleGenerateLessonImage(lesson.order)}
-                        disabled={generatingLesson === lesson.order}
-                      >
-                        {generatingLesson === lesson.order ? 'Đang sinh...' : 'Sinh ảnh (AI)'}
-                      </Button>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        startIcon={uploadingImageLesson === lesson.order ? <CircularProgress size={16} /> : <Upload />}
-                        onClick={() => triggerUploadImage(lesson.order)}
-                        disabled={uploadingImageLesson === lesson.order}
-                      >
-                        {uploadingImageLesson === lesson.order ? 'Đang tải...' : 'Tải ảnh lên'}
-                      </Button>
-                    </Stack>
-                  )}
-                </Box>
+                {/* Ảnh minh họa (read-only) */}
+                {lesson.image_url && (
+                  <Box sx={{ mb: 2 }}>
+                    <Box
+                      component="img"
+                      src={imageUrl(lesson.image_url)}
+                      alt={lesson.title}
+                      sx={{
+                        width: 160, height: 160,
+                        objectFit: 'cover', borderRadius: 2,
+                        border: '1px solid', borderColor: 'divider',
+                        cursor: 'pointer', '&:hover': { opacity: 0.85 },
+                      }}
+                      onClick={() => window.open(imageUrl(lesson.image_url!), '_blank')}
+                    />
+                  </Box>
+                )}
 
-                {/* Video minh họa */}
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-                  {lesson.video_url ? (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                      <Box
-                        component="video"
-                        src={lesson.video_url}
-                        controls
-                        sx={{
-                          width: 280,
-                          height: 160,
-                          objectFit: 'cover',
-                          borderRadius: 2,
-                          border: '1px solid',
-                          borderColor: 'divider',
-                        }}
-                      />
-                      <Stack spacing={0.5}>
-                        <Tooltip title="Sinh lại video bằng AI">
-                          <IconButton
-                            size="small"
-                            onClick={() => handleGenerateLessonVideo(lesson.order)}
-                            disabled={generatingVideoLesson === lesson.order}
-                          >
-                            {generatingVideoLesson === lesson.order ? <CircularProgress size={16} /> : <Refresh fontSize="small" />}
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Tải video thủ công">
-                          <IconButton
-                            size="small"
-                            onClick={() => triggerUploadVideo(lesson.order)}
-                            disabled={uploadingVideoLesson === lesson.order}
-                          >
-                            {uploadingVideoLesson === lesson.order ? <CircularProgress size={16} /> : <CloudUpload fontSize="small" />}
-                          </IconButton>
-                        </Tooltip>
-                      </Stack>
-                    </Box>
-                  ) : (
-                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="info"
-                        startIcon={generatingVideoLesson === lesson.order ? <CircularProgress size={16} /> : <OndemandVideo />}
-                        onClick={() => handleGenerateLessonVideo(lesson.order)}
-                        disabled={generatingVideoLesson === lesson.order}
-                      >
-                        {generatingVideoLesson === lesson.order ? 'Đang sinh...' : 'Sinh video (AI)'}
-                      </Button>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        startIcon={uploadingVideoLesson === lesson.order ? <CircularProgress size={16} /> : <Upload />}
-                        onClick={() => triggerUploadVideo(lesson.order)}
-                        disabled={uploadingVideoLesson === lesson.order}
-                      >
-                        {uploadingVideoLesson === lesson.order ? 'Đang tải...' : 'Tải video lên'}
-                      </Button>
-                    </Stack>
-                  )}
-                </Box>
+                {/* Video minh họa (read-only) */}
+                {lesson.video_url && (
+                  <Box sx={{ mb: 2 }}>
+                    <Box
+                      component="video"
+                      src={lesson.video_url}
+                      controls
+                      sx={{
+                        width: 280, height: 160,
+                        objectFit: 'cover', borderRadius: 2,
+                        border: '1px solid', borderColor: 'divider',
+                      }}
+                    />
+                  </Box>
+                )}
 
                 {/* Lý thuyết */}
                 {lesson.theory && (
                   <Box sx={{ mb: 2.5 }}>
                     <Typography variant="subtitle2" color="primary.main" gutterBottom>Lý thuyết</Typography>
-                    <Typography variant="body2" sx={{ whiteSpace: 'pre-line', lineHeight: 1.8 }}>
-                      {lesson.theory}
-                    </Typography>
+                    <LessonMarkdown>{lesson.theory}</LessonMarkdown>
                   </Box>
                 )}
 
@@ -627,9 +294,7 @@ export default function CourseDetailPage() {
                   <Box sx={{ mb: 2.5 }}>
                     <Typography variant="subtitle2" color="warning.main" gutterBottom>Tình huống thực tế</Typography>
                     <Paper variant="outlined" sx={{ p: 2, bgcolor: 'warning.50' }}>
-                      <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>
-                        {lesson.scenario}
-                      </Typography>
+                      <LessonMarkdown>{lesson.scenario}</LessonMarkdown>
                     </Paper>
                   </Box>
                 )}
@@ -638,9 +303,7 @@ export default function CourseDetailPage() {
                 {lesson.safety_notes && (
                   <Alert severity="error" icon={false}>
                     <Typography variant="subtitle2" gutterBottom>Lưu ý an toàn</Typography>
-                    <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>
-                      {lesson.safety_notes}
-                    </Typography>
+                    <LessonMarkdown>{lesson.safety_notes}</LessonMarkdown>
                   </Alert>
                 )}
 
@@ -672,100 +335,6 @@ export default function CourseDetailPage() {
         </DialogActions>
       </Dialog>
 
-      {/* Config Dialog */}
-      <Dialog open={showConfigDialog} onClose={() => setShowConfigDialog(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Cấu hình sinh ảnh & video (AI)</DialogTitle>
-        <DialogContent>
-          {/* Image Config */}
-          <Typography variant="subtitle2" color="primary" sx={{ mt: 1, mb: 1.5 }}>Sinh ảnh (DALL-E)</Typography>
-          <Stack spacing={2}>
-            <FormControl size="small" fullWidth>
-              <InputLabel>Model</InputLabel>
-              <Select value={imageConfig.model} label="Model" onChange={(e) => setImageConfig((p) => ({ ...p, model: e.target.value }))}>
-                <MenuItem value="dall-e-3">DALL-E 3</MenuItem>
-                <MenuItem value="dall-e-2">DALL-E 2</MenuItem>
-              </Select>
-            </FormControl>
-            <FormControl size="small" fullWidth>
-              <InputLabel>Kích thước</InputLabel>
-              <Select value={imageConfig.size} label="Kích thước" onChange={(e) => setImageConfig((p) => ({ ...p, size: e.target.value }))}>
-                <MenuItem value="1024x1024">1024x1024</MenuItem>
-                <MenuItem value="1024x1792">1024x1792 (dọc)</MenuItem>
-                <MenuItem value="1792x1024">1792x1024 (ngang)</MenuItem>
-              </Select>
-            </FormControl>
-            <FormControl size="small" fullWidth>
-              <InputLabel>Chất lượng</InputLabel>
-              <Select value={imageConfig.quality} label="Chất lượng" onChange={(e) => setImageConfig((p) => ({ ...p, quality: e.target.value }))}>
-                <MenuItem value="standard">Standard</MenuItem>
-                <MenuItem value="hd">HD</MenuItem>
-              </Select>
-            </FormControl>
-          </Stack>
-
-          <Divider sx={{ my: 2.5 }} />
-
-          {/* Video Config */}
-          <Typography variant="subtitle2" color="info.main" sx={{ mb: 1.5 }}>Sinh video (Kling AI)</Typography>
-          <Stack spacing={2}>
-            <FormControl size="small" fullWidth>
-              <InputLabel>Model</InputLabel>
-              <Select value={videoConfig.model_name} label="Model" onChange={(e) => setVideoConfig((p) => ({ ...p, model_name: e.target.value }))}>
-                <MenuItem value="kling-v1">Kling v1 (rẻ)</MenuItem>
-                <MenuItem value="kling-v1-6">Kling v1.6</MenuItem>
-                <MenuItem value="kling-v2-master">Kling v2 Master</MenuItem>
-                <MenuItem value="kling-v2-1-master">Kling v2.1 Master</MenuItem>
-                <MenuItem value="kling-v2-6">Kling v2.6 (có tiếng)</MenuItem>
-                <MenuItem value="kling-v3">Kling v3 (mới nhất, có tiếng)</MenuItem>
-              </Select>
-            </FormControl>
-            <FormControl size="small" fullWidth>
-              <InputLabel>Thời lượng mỗi đoạn</InputLabel>
-              <Select value={videoConfig.duration} label="Thời lượng mỗi đoạn" onChange={(e) => setVideoConfig((p) => ({ ...p, duration: e.target.value }))}>
-                <MenuItem value="5">5 giây</MenuItem>
-                <MenuItem value="10">10 giây</MenuItem>
-              </Select>
-            </FormControl>
-            <FormControl size="small" fullWidth>
-              <InputLabel>Số đoạn ghép</InputLabel>
-              <Select value={videoConfig.num_segments} label="Số đoạn ghép" onChange={(e) => setVideoConfig((p) => ({ ...p, num_segments: Number(e.target.value) }))}>
-                <MenuItem value={1}>1 đoạn</MenuItem>
-                <MenuItem value={2}>2 đoạn</MenuItem>
-                <MenuItem value={3}>3 đoạn (mặc định)</MenuItem>
-                <MenuItem value={4}>4 đoạn</MenuItem>
-                <MenuItem value={5}>5 đoạn</MenuItem>
-                <MenuItem value={6}>6 đoạn</MenuItem>
-              </Select>
-            </FormControl>
-            <Typography variant="caption" color="text.secondary">
-              Tổng thời lượng video = {videoConfig.num_segments} × {videoConfig.duration}s = {videoConfig.num_segments * Number(videoConfig.duration)}s
-            </Typography>
-            <FormControl size="small" fullWidth>
-              <InputLabel>Chế độ</InputLabel>
-              <Select value={videoConfig.mode} label="Chế độ" onChange={(e) => setVideoConfig((p) => ({ ...p, mode: e.target.value }))}>
-                <MenuItem value="std">Standard (nhanh, rẻ)</MenuItem>
-                <MenuItem value="pro">Professional (chất lượng cao)</MenuItem>
-              </Select>
-            </FormControl>
-            <FormControl size="small" fullWidth>
-              <InputLabel>Tỉ lệ khung hình</InputLabel>
-              <Select value={videoConfig.aspect_ratio} label="Tỉ lệ khung hình" onChange={(e) => setVideoConfig((p) => ({ ...p, aspect_ratio: e.target.value }))}>
-                <MenuItem value="16:9">16:9 (ngang)</MenuItem>
-                <MenuItem value="9:16">9:16 (dọc)</MenuItem>
-                <MenuItem value="1:1">1:1 (vuông)</MenuItem>
-              </Select>
-            </FormControl>
-            <FormControlLabel
-              control={<Switch checked={videoConfig.sound} onChange={(e) => setVideoConfig((p) => ({ ...p, sound: e.target.checked }))} />}
-              label="Có âm thanh"
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setShowConfigDialog(false)}>Đóng</Button>
-        </DialogActions>
-      </Dialog>
-
       {/* Delete Dialog */}
       <ConfirmDialog
         open={showDeleteDialog}
@@ -777,5 +346,51 @@ export default function CourseDetailPage() {
         onCancel={() => setShowDeleteDialog(false)}
       />
     </>
+  );
+}
+function SourceDocumentsCard({
+  docIds, aiModel, aiAt,
+}: { docIds: string[]; aiModel?: string | null; aiAt?: string | null }) {
+  const queries = docIds.map((id) => ({ id, q: useQuery({
+    queryKey: ['doc-info', id],
+    queryFn: () => import('@/api/documentApi').then((m) => m.documentApi.get(id)),
+  })}));
+  return (
+    <Card variant="outlined" sx={{ mb: 3 }}>
+      <CardContent>
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.5 }}>
+          <AutoAwesome fontSize="small" color="primary" />
+          <Typography variant="subtitle1" fontWeight={600}>Tài liệu nguồn</Typography>
+          {aiModel && <Chip size="small" label={`AI: ${aiModel}`} variant="outlined" />}
+          {aiAt && <Chip size="small" label={`Sinh ngày ${formatDateTime(aiAt)}`} variant="outlined" />}
+        </Stack>
+        <Stack spacing={1}>
+          {queries.map(({ id, q }) => {
+            const d = q.data;
+            return (
+              <Paper key={id} variant="outlined" sx={{ p: 1.5, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <ImageIcon fontSize="small" color="action" />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography variant="body2" fontWeight={600} noWrap>
+                    {q.isLoading ? 'Đang tải…' : d?.title || '(Không tìm thấy)'}
+                  </Typography>
+                  {d && (
+                    <Typography variant="caption" color="text.secondary">
+                      {d.file_name} · {d.status}
+                    </Typography>
+                  )}
+                </Box>
+                {d && (
+                  <Button size="small" variant="outlined"
+                    onClick={() => window.open(`/admin/documents/${d.id}`, '_blank')}>
+                    Xem tài liệu
+                  </Button>
+                )}
+              </Paper>
+            );
+          })}
+        </Stack>
+      </CardContent>
+    </Card>
   );
 }
