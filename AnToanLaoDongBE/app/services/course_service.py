@@ -15,11 +15,18 @@ logger = logging.getLogger(__name__)
 
 
 async def create_course(data: CourseCreate) -> Course:
+    from app.models.catalog import Occupation
+    from app.services.auto_generate_service import _normalize_occupation
+
+    occupations = await Occupation.find(Occupation.is_active == True).sort("name").to_list()
+    valid_names = [o.name for o in occupations]
+    normalized = _normalize_occupation(data.occupation, valid_names)
+
     course = Course(
         title=data.title,
         description=data.description,
         objectives=data.objectives,
-        occupation=data.occupation,
+        occupation=normalized,
         skill_level=data.skill_level,
         training_group=data.training_group,
         lessons=data.lessons,
@@ -31,15 +38,23 @@ async def create_course(data: CourseCreate) -> Course:
 
 async def ai_generate_course(data: CourseAIGenerate) -> Course:
     """Generate a course using AI from approved documents."""
+    from app.models.catalog import Occupation
+    from app.services.auto_generate_service import _normalize_occupation
+
     # Fetch approved document texts
     doc_texts = await get_approved_documents_text(data.document_ids)
     if not doc_texts:
         raise ValueError("No approved documents with extracted text found for the given IDs")
 
+    # Chuẩn hoá occupation theo danh mục Nghề
+    occupations = await Occupation.find(Occupation.is_active == True).sort("name").to_list()
+    valid_names = [o.name for o in occupations]
+    normalized_occupation = _normalize_occupation(data.occupation, valid_names)
+
     # Call AI
     ai_result = await generate_course_content(
         document_texts=doc_texts,
-        occupation=data.occupation,
+        occupation=normalized_occupation,
         skill_level=data.skill_level,
         training_group=data.training_group.value,
     )
@@ -57,10 +72,10 @@ async def ai_generate_course(data: CourseAIGenerate) -> Course:
         ))
 
     course = Course(
-        title=ai_result.get("title", f"Khóa học {data.occupation} - Bậc {data.skill_level}"),
+        title=ai_result.get("title", f"Khóa học {normalized_occupation} - Bậc {data.skill_level}"),
         description=ai_result.get("description"),
         objectives=ai_result.get("objectives", []),
-        occupation=data.occupation,
+        occupation=normalized_occupation,
         skill_level=data.skill_level,
         training_group=data.training_group,
         lessons=lessons,

@@ -16,7 +16,7 @@ import PageHeader from '@/components/common/PageHeader';
 import MarkdownContent from '@/components/common/MarkdownContent';
 import { aiTutorApi, type ChatMessage } from '@/api/aiTutorApi';
 
-export default function AITutorPage() {
+export default function AITutorPage({ hideHeader = false }: { hideHeader?: boolean }) {
   const { enqueueSnackbar } = useSnackbar();
   const qc = useQueryClient();
 
@@ -135,10 +135,12 @@ export default function AITutorPage() {
 
   return (
     <>
-      <PageHeader
-        title="Trợ lý AI ATVSLĐ"
-        subtitle="Hỏi đáp với AI dựa trên kho tài liệu đã được phê duyệt"
-      />
+      {!hideHeader && (
+        <PageHeader
+          title="Trợ lý AI ATVSLĐ"
+          subtitle="Hỏi đáp với AI dựa trên kho tài liệu đã được phê duyệt"
+        />
+      )}
 
       <Grid container spacing={2}>
         {/* Session list */}

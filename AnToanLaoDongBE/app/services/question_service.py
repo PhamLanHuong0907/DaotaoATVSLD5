@@ -17,13 +17,28 @@ logger = logging.getLogger(__name__)
 
 
 async def create_question(data: QuestionCreate) -> Question:
-    question = Question(**data.model_dump())
+    from app.models.catalog import Occupation
+    from app.services.auto_generate_service import _normalize_occupation
+
+    payload = data.model_dump()
+    occs = await Occupation.find(Occupation.is_active == True).sort("name").to_list()
+    valid_names = [o.name for o in occs]
+    payload["occupation"] = _normalize_occupation(payload.get("occupation", ""), valid_names)
+    question = Question(**payload)
     await question.insert()
     return question
 
 
 async def ai_generate_questions(data: QuestionAIGenerate) -> list[Question]:
     """Generate questions using AI from approved documents or course content."""
+    from app.models.catalog import Occupation
+    from app.services.auto_generate_service import _normalize_occupation
+
+    # Chuẩn hoá occupation theo danh mục Nghề
+    occs = await Occupation.find(Occupation.is_active == True).sort("name").to_list()
+    valid_names = [o.name for o in occs]
+    normalized_occupation = _normalize_occupation(data.occupation, valid_names)
+
     # Gather source text
     source_texts = []
 
@@ -51,7 +66,7 @@ async def ai_generate_questions(data: QuestionAIGenerate) -> list[Question]:
     # Call AI
     ai_questions = await generate_questions(
         source_text=combined_text,
-        occupation=data.occupation,
+        occupation=normalized_occupation,
         skill_level=data.skill_level,
         training_group=data.training_group.value,
         question_type=data.question_type.value,
@@ -79,7 +94,7 @@ async def ai_generate_questions(data: QuestionAIGenerate) -> list[Question]:
             scenario_description=q_data.get("scenario_description"),
             expected_key_points=q_data.get("expected_key_points", []),
             explanation=q_data.get("explanation"),
-            occupation=data.occupation,
+            occupation=normalized_occupation,
             skill_level=data.skill_level,
             training_group=data.training_group,
             topic_tags=q_data.get("topic_tags", []),
