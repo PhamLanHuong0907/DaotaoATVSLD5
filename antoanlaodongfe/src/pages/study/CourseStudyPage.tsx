@@ -128,6 +128,7 @@ export default function CourseStudyPage() {
 
   const allLessonsRead = totalCount > 0 && completedCount >= totalCount;
 
+
   const goPrev = () => {
     if (currentIndex > 0) setCurrentOrder(sortedLessons[currentIndex - 1].order);
   };
