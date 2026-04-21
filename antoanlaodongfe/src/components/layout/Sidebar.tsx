@@ -212,7 +212,7 @@ const getNavConfig = (user: any): NavItem[] => {
         label: 'Học tập & Ôn luyện',
         icon: <StudyIcon />,
         children: [
-          { label: 'Khóa học', path: '/my-courses', icon: <MyCoursesIcon /> },
+          { label: 'Khóa học', path: '/study', icon: <MyCoursesIcon /> },
           { label: 'Tài liệu', path: '/my-documents', icon: <MyDocumentsIcon /> },
           { label: 'AI gia sư', path: '/ai-tutor', icon: <AITutorIcon /> },
         ],
