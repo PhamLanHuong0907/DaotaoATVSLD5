@@ -24,19 +24,24 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useUserSubmissions } from '@/hooks/useSubmissions';
 import { formatScore, formatDateTime } from '@/utils/formatters';
 
-export default function ExamHistoryPage() {
+export default function ExamHistoryPage({ kind }: { kind?: string }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [page, setPage] = useState(1);
   const pageSize = 10;
 
-  const { data, isLoading } = useUserSubmissions(user?.id || '', page, pageSize);
+  const { data, isLoading } = useUserSubmissions(user?.id || '', page, pageSize, kind);
+
+  const title = kind === 'trial' ? 'Lịch sử luyện thi' : 'Lịch sử thi';
+  const subtitle = kind === 'trial' 
+    ? 'Kết quả các bài ôn tập và thi thử của bạn' 
+    : `Kết quả các bài thi của ${user?.full_name || ''}`;
 
   return (
     <>
       <PageHeader
-        title="Lịch sử thi"
-        subtitle={`Kết quả các bài thi của ${user?.full_name || ''}`}
+        title={title}
+        subtitle={subtitle}
       />
 
       {isLoading ? (

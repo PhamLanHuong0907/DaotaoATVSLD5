@@ -9,10 +9,10 @@ export function useSubmission(submissionId: string) {
   });
 }
 
-export function useUserSubmissions(userId: string, page: number, pageSize: number) {
+export function useUserSubmissions(userId: string, page: number, pageSize: number, kind?: string) {
   return useQuery({
-    queryKey: ['user-submissions', userId, page, pageSize],
-    queryFn: () => submissionApi.listByUser(userId, { page, page_size: pageSize }),
+    queryKey: ['user-submissions', userId, page, pageSize, kind],
+    queryFn: () => submissionApi.listByUser(userId, { page, page_size: pageSize, exam_kind: kind }),
     enabled: !!userId,
     placeholderData: (prev) => prev,
   });

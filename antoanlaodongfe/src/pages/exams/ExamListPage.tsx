@@ -44,6 +44,7 @@ export default function ExamListPage() {
   const { data, isLoading } = useExams({
     is_active: true,
     exam_type: (examType || undefined) as ExamType | undefined,
+    exam_kind: 'trial' as any, // Only show trial/practice exams
     occupation: occupation || undefined,
     page,
     page_size: pageSize,

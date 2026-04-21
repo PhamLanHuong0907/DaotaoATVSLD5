@@ -6,7 +6,7 @@ from beanie import PydanticObjectId
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
-from app.models.enums import ExamType, ApprovalStatus
+from app.models.enums import ExamType, ApprovalStatus, ExamKind
 from app.utils.exam_pdf import generate_exam_paper_pdf, generate_exam_variants_zip
 from app.schemas.exam_schemas import (
     ExamTemplateCreate, ExamTemplateUpdate, ExamTemplateResponse,
@@ -116,6 +116,7 @@ async def list_exams(
     occupation: Optional[str] = None,
     skill_level: Optional[int] = None,
     exam_period_id: Optional[str] = None,
+    exam_kind: Optional[ExamKind] = None,
     is_active: Optional[bool] = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=500),
@@ -124,6 +125,7 @@ async def list_exams(
     exams, total = await exam_service.get_exams(
         exam_type=exam_type, occupation=occupation,
         skill_level=skill_level, exam_period_id=exam_period_id,
+        exam_kind=exam_kind,
         is_active=is_active,
         skip=skip, limit=page_size,
     )
@@ -340,11 +342,12 @@ async def get_submission(submission_id: str):
 @router.get("/submissions/user/{user_id}", response_model=PaginatedResponse[SubmissionListResponse])
 async def list_user_submissions(
     user_id: str,
+    exam_kind: Optional[ExamKind] = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
 ):
     skip = (page - 1) * page_size
-    subs, total = await exam_service.get_user_submissions(user_id, skip, page_size)
+    subs, total = await exam_service.get_user_submissions(user_id, exam_kind, skip, page_size)
     return PaginatedResponse(
         items=[
             SubmissionListResponse(id=str(s.id), **s.model_dump(include={

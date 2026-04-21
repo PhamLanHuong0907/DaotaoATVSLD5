@@ -13,6 +13,7 @@ const ExamListPage = lazy(() => import('@/pages/exams/ExamListPage'));
 const ExamTakePage = lazy(() => import('@/pages/exams/ExamTakePage'));
 const ExamResultPage = lazy(() => import('@/pages/exams/ExamResultPage'));
 const ExamHistoryPage = lazy(() => import('@/pages/exams/ExamHistoryPage'));
+const OfficialExamListPage = lazy(() => import('@/pages/exams/OfficialExamListPage'));
 const StudyPage = lazy(() => import('@/pages/study/StudyPage'));
 
 const TemplateListPage = lazy(() => import('@/pages/admin/templates/TemplateListPage'));
@@ -93,8 +94,11 @@ export default function AppRouter() {
 
           {/* Worker - Exams */}
           <Route path="/exams" element={<ExamListPage />} />
+          <Route path="/official_exams" element={<OfficialExamListPage />} />
           <Route path="/exams/schedule" element={<MySchedulePage />} />
           <Route path="/exams/history" element={<ExamHistoryPage />} />
+          <Route path="/official_exams/history" element={<ExamHistoryPage kind="official" />} />
+          <Route path="/practice/history" element={<ExamHistoryPage kind="trial" />} />
           <Route path="/exams/results/:submissionId" element={<ExamResultPage />} />
 
           {/* Worker - Study */}

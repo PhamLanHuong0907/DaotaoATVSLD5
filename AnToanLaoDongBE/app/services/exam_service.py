@@ -8,7 +8,7 @@ from app.models.exam_template import ExamTemplate
 from app.models.exam import Exam, ExamSubmission, AnswerRecord
 from app.models.exam_period import ExamPeriod
 from app.models.enums import (
-    ExamType, ExamMode, ApprovalStatus, ResultClassification,
+    ExamType, ExamMode, ApprovalStatus, ResultClassification, ExamKind,
 )
 from app.schemas.exam_schemas import (
     ExamTemplateCreate, ExamTemplateUpdate,
@@ -141,6 +141,7 @@ async def get_exams(
     occupation: Optional[str] = None,
     skill_level: Optional[int] = None,
     exam_period_id: Optional[str] = None,
+    exam_kind: Optional[ExamKind] = None,
     is_active: Optional[bool] = None,
     skip: int = 0,
     limit: int = 20,
@@ -154,6 +155,8 @@ async def get_exams(
         query["skill_level"] = skill_level
     if exam_period_id:
         query["exam_period_id"] = str(exam_period_id)
+    if exam_kind:
+        query["exam_kind"] = exam_kind
     if is_active is not None:
         query["is_active"] = is_active
     total = await Exam.find(query).count()
@@ -263,6 +266,7 @@ async def submit_exam(exam_id: str, data: ExamSubmitRequest) -> ExamSubmission:
         submitted_at=now,
         graded_at=now,
         graded_by="system",
+        exam_kind=exam.exam_kind,
     )
     await submission.insert()
 
@@ -352,10 +356,13 @@ async def get_submission(submission_id: str) -> Optional[ExamSubmission]:
 
 async def get_user_submissions(
     user_id: str,
+    exam_kind: Optional[ExamKind] = None,
     skip: int = 0,
     limit: int = 50,
 ) -> tuple[list[ExamSubmission], int]:
-    query = {"user_id": user_id}
+    query: dict = {"user_id": user_id}
+    if exam_kind:
+        query["exam_kind"] = exam_kind
     total = await ExamSubmission.find(query).count()
     subs = await ExamSubmission.find(query).sort("-submitted_at").skip(skip).limit(limit).to_list()
     return subs, total

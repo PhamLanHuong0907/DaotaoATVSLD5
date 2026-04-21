@@ -9,6 +9,6 @@ export const submissionApi = {
   get: (submissionId: string) =>
     apiClient.get<SubmissionResponse>(`/exams/submissions/${submissionId}`).then((r) => r.data),
 
-  listByUser: (userId: string, params: { page?: number; page_size?: number }) =>
+  listByUser: (userId: string, params: { page?: number; page_size?: number; exam_kind?: string }) =>
     apiClient.get<PaginatedResponse<SubmissionResponse>>(`/exams/submissions/user/${userId}`, { params }).then((r) => r.data),
 };

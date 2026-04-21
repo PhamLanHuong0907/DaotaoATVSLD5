@@ -211,18 +211,18 @@ const getNavConfig = (user: any): NavItem[] => {
         label: 'Học tập & Ôn luyện',
         icon: <StudyIcon />,
         children: [
-          { label: 'Khóa học', path: '/study', icon: <MyCoursesIcon /> },
-          { label: 'Tài liệu', path: '/my-documents', icon: <MyDocumentsIcon /> },
-          { label: 'AI gia sư', path: '/ai-tutor', icon: <AITutorIcon /> },
+          { label: 'Khóa học & Ôn luyện', path: '/study', icon: <MyCoursesIcon /> },
+          { label: 'Luyện thi', path: '/exams', icon: <ExamIcon /> },
+          { label: 'Lịch sử luyện thi', path: '/practice/history', icon: <HistoryIcon /> },
         ],
       },
       {
         label: 'Kỳ thi',
         icon: <ExamIcon />,
         children: [
-          { label: 'Danh sách bài thi', path: '/exams', icon: <ExamIcon /> },
+          { label: 'Danh sách bài thi', path: '/official_exams', icon: <ExamIcon /> },
           { label: 'Lịch thi của tôi', path: '/exams/schedule', icon: <CalendarIcon /> },
-          { label: 'Lịch sử thi', path: '/exams/history', icon: <HistoryIcon /> },
+          { label: 'Lịch sử thi', path: '/official_exams/history', icon: <HistoryIcon /> },
         ],
       },
       {

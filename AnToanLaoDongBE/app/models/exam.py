@@ -83,9 +83,10 @@ class ExamSubmission(Document):
     submitted_at: Optional[datetime] = None
     graded_at: Optional[datetime] = None
     graded_by: Optional[str] = None
+    exam_kind: Optional[ExamKind] = None
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:
         name = "exam_submissions"
-        indexes = ["exam_id", "user_id", "classification", "submitted_at"]
+        indexes = ["exam_id", "user_id", "classification", "submitted_at", "exam_kind"]
