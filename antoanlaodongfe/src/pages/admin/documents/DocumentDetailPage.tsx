@@ -19,6 +19,7 @@ import { documentApi, type DocumentResponse } from '@/api/documentApi';
 import { formatDateTime } from '@/utils/formatters';
 import { trainingGroupLabels } from '@/utils/vietnameseLabels';
 import { useAuth } from '@/contexts/AuthContext';
+import RichTextEditor from '@/components/common/RichTextEditor';
 
 const docTypeLabels: Record<string, string> = {
   company_internal: 'Nội bộ công ty',
@@ -270,7 +271,15 @@ export default function DocumentDetailPage() {
         <DialogTitle>Chỉnh sửa tài liệu</DialogTitle>
         <DialogContent>
           <TextField fullWidth label="Tên tài liệu" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} sx={{ mb: 2, mt: 1 }} />
-          <TextField fullWidth multiline rows={3} label="Mô tả" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+            Mô tả
+          </Typography>
+          <RichTextEditor
+            value={editDesc}
+            onChange={setEditDesc}
+            placeholder="Nhập mô tả tài liệu..."
+            minHeight={150}
+          />
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setEditing(false)}>Hủy</Button>

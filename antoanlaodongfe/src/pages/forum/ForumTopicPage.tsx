@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Box, Button, Card, CardContent, Chip, Stack, Typography, TextField, Paper,
+  Box, Button, Card, CardContent, Chip, Stack, Typography, Paper,
   IconButton, Tooltip, Avatar, Divider, Alert,
 } from '@mui/material';
 import {
@@ -17,6 +17,8 @@ import { forumApi, type ForumReply } from '@/api/forumApi';
 import { useAuth } from '@/contexts/AuthContext';
 import { userRoleLabels } from '@/utils/vietnameseLabels';
 import type { UserRole } from '@/types/enums';
+import RichTextEditor from '@/components/common/RichTextEditor';
+import RichContent from '@/components/common/RichContent';
 
 function ReplyCard({
   reply, topicId, isStaff, isTopicAuthor, isLocked,
@@ -77,9 +79,9 @@ function ReplyCard({
                 label="Câu trả lời được chấp nhận" sx={{ mb: 1 }}
               />
             )}
-            <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap', lineHeight: 1.7, mb: 2 }}>
-              {reply.content}
-            </Typography>
+            <Box sx={{ mb: 2 }}>
+              <RichContent>{reply.content}</RichContent>
+            </Box>
             <Divider sx={{ mb: 1 }} />
             <Stack direction="row" justifyContent="space-between" alignItems="center">
               <Stack direction="row" spacing={1} alignItems="center">
@@ -204,9 +206,9 @@ export default function ForumTopicPage() {
                 ))}
               </Stack>
 
-              <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap', lineHeight: 1.7, mb: 2 }}>
-                {topic.body}
-              </Typography>
+              <Box sx={{ mb: 2 }}>
+                <RichContent>{topic.body}</RichContent>
+              </Box>
 
               <Divider sx={{ mb: 1 }} />
               <Stack direction="row" justifyContent="space-between" alignItems="center">
@@ -296,17 +298,17 @@ export default function ForumTopicPage() {
             <Typography variant="subtitle1" fontWeight={600} gutterBottom>
               Câu trả lời của bạn
             </Typography>
-            <TextField
-              fullWidth multiline minRows={4}
+            <RichTextEditor
               value={reply}
-              onChange={(e) => setReply(e.target.value)}
+              onChange={setReply}
               placeholder="Chia sẻ kinh nghiệm hoặc câu trả lời của bạn..."
+              minHeight={150}
             />
             <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1.5 }}>
               <Button
                 variant="contained" startIcon={<Send />}
                 onClick={() => sendReply.mutate()}
-                disabled={!reply.trim() || sendReply.isPending}
+                disabled={!reply.replace(/<[^>]*>/g, '').trim() || sendReply.isPending}
               >
                 Gửi trả lời
               </Button>

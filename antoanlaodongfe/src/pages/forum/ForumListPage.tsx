@@ -16,6 +16,7 @@ import dayjs from 'dayjs';
 import PageHeader from '@/components/common/PageHeader';
 import EmptyState from '@/components/common/EmptyState';
 import { forumApi } from '@/api/forumApi';
+import RichTextEditor from '@/components/common/RichTextEditor';
 
 const FILTER_OPTIONS = [
   { value: '', label: 'Tất cả' },
@@ -164,12 +165,17 @@ export default function ForumListPage() {
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               autoFocus
             />
-            <TextField
-              fullWidth multiline minRows={6} label="Nội dung chi tiết"
-              value={form.body}
-              onChange={(e) => setForm({ ...form, body: e.target.value })}
-              helperText="Mô tả vấn đề càng chi tiết càng tốt: bối cảnh, đã thử gì, đang gặp khó ở đâu..."
-            />
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+                Nội dung chi tiết
+              </Typography>
+              <RichTextEditor
+                value={form.body}
+                onChange={(html) => setForm({ ...form, body: html })}
+                placeholder="Mô tả vấn đề càng chi tiết càng tốt: bối cảnh, đã thử gì, đang gặp khó ở đâu..."
+                minHeight={220}
+              />
+            </Box>
             <TextField
               fullWidth label="Tags (phân tách bằng dấu phẩy)" value={form.tags}
               onChange={(e) => setForm({ ...form, tags: e.target.value })}

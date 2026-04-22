@@ -26,6 +26,7 @@ import { courseApi, courseVideoTaskApi, type CourseResponse, type ImageGenConfig
 import { trainingGroupLabels } from '@/utils/vietnameseLabels';
 import { formatDateTime } from '@/utils/formatters';
 import LessonMarkdown from '@/components/common/LessonMarkdown';
+import RichTextEditor from '@/components/common/RichTextEditor';
 import { useAuth } from '@/contexts/AuthContext';
 
 /** Build full image URL from the relative path returned by backend */
@@ -857,21 +858,39 @@ export default function CourseDetailEditPage() {
                 onChange={(e) => setLessonForm({ ...lessonForm, title: e.target.value })}
               />
             </Stack>
-            <TextField
-              fullWidth multiline minRows={5} label="Lý thuyết"
-              value={lessonForm.theory || ''}
-              onChange={(e) => setLessonForm({ ...lessonForm, theory: e.target.value })}
-            />
-            <TextField
-              fullWidth multiline minRows={3} label="Tình huống thực tế (tuỳ chọn)"
-              value={lessonForm.scenario || ''}
-              onChange={(e) => setLessonForm({ ...lessonForm, scenario: e.target.value })}
-            />
-            <TextField
-              fullWidth multiline minRows={3} label="Lưu ý an toàn (tuỳ chọn)"
-              value={lessonForm.safety_notes || ''}
-              onChange={(e) => setLessonForm({ ...lessonForm, safety_notes: e.target.value })}
-            />
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+                Lý thuyết
+              </Typography>
+              <RichTextEditor
+                value={lessonForm.theory || ''}
+                onChange={(html) => setLessonForm({ ...lessonForm, theory: html })}
+                placeholder="Nhập nội dung lý thuyết..."
+                minHeight={200}
+              />
+            </Box>
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+                Tình huống thực tế (tuỳ chọn)
+              </Typography>
+              <RichTextEditor
+                value={lessonForm.scenario || ''}
+                onChange={(html) => setLessonForm({ ...lessonForm, scenario: html })}
+                placeholder="Mô tả tình huống thực tế..."
+                minHeight={140}
+              />
+            </Box>
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+                Lưu ý an toàn (tuỳ chọn)
+              </Typography>
+              <RichTextEditor
+                value={lessonForm.safety_notes || ''}
+                onChange={(html) => setLessonForm({ ...lessonForm, safety_notes: html })}
+                placeholder="Các lưu ý an toàn..."
+                minHeight={140}
+              />
+            </Box>
           </Stack>
         </DialogContent>
         <DialogActions>
