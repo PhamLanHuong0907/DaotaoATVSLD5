@@ -176,6 +176,7 @@ async def get_study_materials(
                 "skill_level": c.skill_level,
                 "training_group": c.training_group.value,
                 "lesson_count": len(c.lessons),
+                "is_mandatory": getattr(c, 'is_mandatory', False),
             }
             for c in courses
         ],

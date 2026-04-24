@@ -47,6 +47,7 @@ import {
   AccountCircle,
   Inbox as InboxIcon,
   Engineering as PracticalIcon,
+  SmartToy as AITutorIcon,
   EmojiEvents as AchievementsIcon,
   Forum as ForumIcon,
   Domain as FacilityIcon,
@@ -181,7 +182,6 @@ const getNavConfig = (user: any): NavItem[] => {
           { label: 'Kỳ thi', path: '/admin/periods', icon: <PeriodIcon /> },
           { label: 'Đề thi', path: '/admin/exams', icon: <ManageIcon /> },
           { label: 'Mẫu đề thi', path: '/admin/templates', icon: <TemplateIcon /> },
-          { label: 'Bài thi tay nghề', path: '/admin/practical-exams', icon: <PracticalIcon /> },
           { label: 'Phòng thi', path: '/admin/rooms', icon: <RoomIcon /> },
           { label: 'Cơ sở vật chất', path: '/admin/facilities', icon: <FacilityIcon /> }
         ],

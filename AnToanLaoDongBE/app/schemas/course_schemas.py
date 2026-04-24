@@ -46,6 +46,8 @@ class CourseResponse(BaseModel):
     skill_level: int
     training_group: TrainingGroup
     lessons: list[LessonContent] = []
+    assigned_department_ids: list[str] = []
+    is_mandatory: bool = False
     source_document_ids: list[str] = []
     ai_generated: bool
     ai_model: Optional[str] = None

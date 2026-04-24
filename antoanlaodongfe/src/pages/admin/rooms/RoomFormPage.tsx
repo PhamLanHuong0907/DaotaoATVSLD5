@@ -11,12 +11,13 @@ import PageHeader from '@/components/common/PageHeader';
 import { examPeriodApi } from '@/api/examPeriodApi';
 import { departmentApi } from '@/api/departmentApi';
 import { examApi } from '@/api/examApi';
+import { certTypeApi } from '@/api/catalogApi';
 import {
   useExamRoom, useCreateExamRoom, useUpdateExamRoom,
 } from '@/hooks/useExamRooms';
 import type { ExamRoomRequest } from '@/api/examRoomApi';
-import type { ExamMode, ExamRoomStatus } from '@/types/enums';
-import { examModeLabels, examRoomStatusLabels } from '@/utils/vietnameseLabels';
+import type { ExamMode } from '@/types/enums';
+import { examModeLabels } from '@/utils/vietnameseLabels';
 
 const toLocal = (iso?: string) => (iso ? dayjs(iso).format('YYYY-MM-DDTHH:mm') : '');
 const fromLocal = (v: string) => (v ? dayjs(v).toISOString() : '');
@@ -29,7 +30,7 @@ export default function RoomFormPage() {
   const [searchParams] = useSearchParams();
   const initialPeriodId = searchParams.get('period_id') || '';
 
-  const [form, setForm] = useState<ExamRoomRequest & { status?: ExamRoomStatus }>({
+  const [form, setForm] = useState<ExamRoomRequest>({
     name: '',
     exam_period_id: initialPeriodId,
     exam_ids: [],
@@ -42,6 +43,8 @@ export default function RoomFormPage() {
     capacity: 50,
     candidate_user_ids: [],
     notes: '',
+    certificate_type_id: '',
+    certificate_passing_score: undefined,
   });
 
   const { data: room } = useExamRoom(roomId || '');
@@ -63,6 +66,11 @@ export default function RoomFormPage() {
     enabled: !!form.exam_period_id, // Only fetch when a period is selected
   });
 
+  const { data: certTypes = [] } = useQuery({
+    queryKey: ['cert-types', 'all'],
+    queryFn: () => certTypeApi.list(true),
+  });
+
   const create = useCreateExamRoom();
   const update = useUpdateExamRoom(roomId || '');
 
@@ -81,7 +89,8 @@ export default function RoomFormPage() {
         capacity: room.capacity,
         candidate_user_ids: room.candidates.map((c) => c.user_id),
         notes: room.notes || '',
-        status: room.status,
+        certificate_type_id: room.certificate_type_id || '',
+        certificate_passing_score: room.certificate_passing_score ?? undefined,
       });
     }
   }, [room]);
@@ -91,6 +100,8 @@ export default function RoomFormPage() {
       ...form,
       scheduled_start: fromLocal(form.scheduled_start),
       scheduled_end: fromLocal(form.scheduled_end),
+      certificate_type_id: form.certificate_type_id || undefined,
+      certificate_passing_score: form.certificate_type_id ? form.certificate_passing_score : undefined,
     };
     try {
       if (isEdit) {
@@ -101,7 +112,6 @@ export default function RoomFormPage() {
           scheduled_start: payload.scheduled_start,
           scheduled_end: payload.scheduled_end,
           capacity: payload.capacity,
-          status: form.status,
           notes: payload.notes,
         });
         enqueueSnackbar('Đã cập nhật phòng thi', { variant: 'success' });
@@ -218,17 +228,32 @@ export default function RoomFormPage() {
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
 
-            {isEdit && (
+            {/* Certificate */}
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
               <TextField
-                select fullWidth label="Trạng thái" value={form.status || 'scheduled'}
-                onChange={(e) => setForm({ ...form, status: e.target.value as ExamRoomStatus })}
-                sx={{ maxWidth: 300 }}
+                select fullWidth label="Chứng chỉ (tuỳ chọn)"
+                value={form.certificate_type_id || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setForm({ ...form, certificate_type_id: val || '', certificate_passing_score: val ? form.certificate_passing_score : undefined });
+                }}
               >
-                {Object.entries(examRoomStatusLabels).map(([v, l]) => (
-                  <MenuItem key={v} value={v}>{l}</MenuItem>
+                <MenuItem value="">— Không cấp chứng chỉ —</MenuItem>
+                {certTypes.map((ct) => (
+                  <MenuItem key={ct.id} value={ct.id}>{ct.name}</MenuItem>
                 ))}
               </TextField>
-            )}
+              {form.certificate_type_id && (
+                <TextField
+                  type="number" label="Điểm đạt chứng chỉ"
+                  value={form.certificate_passing_score ?? ''}
+                  onChange={(e) => setForm({ ...form, certificate_passing_score: e.target.value ? Number(e.target.value) : undefined })}
+                  slotProps={{ htmlInput: { min: 0, max: 10, step: 0.5 } }}
+                  sx={{ minWidth: 200 }}
+                  helperText="Điểm tối thiểu để được cấp chứng chỉ"
+                />
+              )}
+            </Stack>
 
             <Typography variant="caption" color="text.secondary">
               Sau khi lưu, bạn có thể thêm thí sinh trong trang chi tiết.

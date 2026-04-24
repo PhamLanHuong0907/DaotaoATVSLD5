@@ -118,8 +118,10 @@ def generate_certificate_pdf(cert: Certificate, verify_base_url: Optional[str] =
     ))
     elems.append(Spacer(1, 0.3 * cm))
 
-    issued_str = cert.issued_at.strftime("%d/%m/%Y")
-    valid_str = cert.valid_until.strftime("%d/%m/%Y") if cert.valid_until else "Vô thời hạn"
+    # Define VN timezone (GMT+7)
+    vn_tz = timezone(timedelta(hours=7))
+    issued_str = cert.issued_at.astimezone(vn_tz).strftime("%d/%m/%Y")
+    valid_str = cert.valid_until.astimezone(vn_tz).strftime("%d/%m/%Y") if cert.valid_until else "Vô thời hạn"
     elems.append(Paragraph(
         f"Ngày cấp: {issued_str} &nbsp;&nbsp;&nbsp; Có hiệu lực đến: {valid_str}",
         styles["body"],

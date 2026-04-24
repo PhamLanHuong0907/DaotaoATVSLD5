@@ -19,7 +19,8 @@ import { useExamRoom, useRemoveRoomCandidate, useAddRoomCandidates, useBulkAddBy
 import { userApi } from '@/api/userApi';
 import { departmentApi } from '@/api/departmentApi';
 import { examRoomApi } from '@/api/examRoomApi';
-import { examModeLabels, examRoomStatusLabels } from '@/utils/vietnameseLabels';
+import { examModeLabels } from '@/utils/vietnameseLabels';
+import { getDynamicRoomStatus } from '@/utils/roomStatusHelper';
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -215,7 +216,10 @@ export default function RoomDetailPage() {
             <CardContent>
               <Typography variant="overline" color="text.secondary">Trạng thái</Typography>
               <Box sx={{ mt: 0.5 }}>
-                <Chip label={examRoomStatusLabels[room.status]} color="info" />
+                {(() => {
+                  const dyn = getDynamicRoomStatus(room);
+                  return <Chip label={dyn.label} color={dyn.color} />;
+                })()}
               </Box>
             </CardContent>
           </Card>

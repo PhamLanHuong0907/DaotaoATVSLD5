@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime
 
-from app.models.enums import ExamType, ExamMode, ExamPeriodStatus, ExamRoomStatus
+from app.models.enums import ExamType, ExamMode, ExamPeriodStatus, ExamRoomStatus, ApprovalStatus
 
 
 # --- Exam Period ---
@@ -65,6 +65,8 @@ class ExamRoomCreate(BaseModel):
     capacity: int = 50
     candidate_user_ids: list[str] = Field(default_factory=list)
     notes: Optional[str] = None
+    certificate_type_id: Optional[str] = None
+    certificate_passing_score: Optional[float] = None
 
 
 class ExamRoomUpdate(BaseModel):
@@ -76,6 +78,8 @@ class ExamRoomUpdate(BaseModel):
     capacity: Optional[int] = None
     status: Optional[ExamRoomStatus] = None
     notes: Optional[str] = None
+    certificate_type_id: Optional[str] = None
+    certificate_passing_score: Optional[float] = None
 
 
 class RoomCandidateOut(BaseModel):
@@ -104,6 +108,12 @@ class ExamRoomResponse(BaseModel):
     candidates: list[RoomCandidateOut] = []
     status: ExamRoomStatus
     notes: Optional[str] = None
+    certificate_type_id: Optional[str] = None
+    certificate_passing_score: Optional[float] = None
+    approval_status: ApprovalStatus
+    review_notes: Optional[str] = None
+    reviewed_by: Optional[str] = None
+    approved_at: Optional[datetime] = None
     created_by: str
     created_at: datetime
     updated_at: datetime

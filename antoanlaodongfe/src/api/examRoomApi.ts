@@ -1,6 +1,6 @@
 import apiClient from './client';
 import type { PaginatedResponse, StatusResponse } from '@/types/common';
-import type { ExamMode, ExamRoomStatus } from '@/types/enums';
+import type { ExamMode, ExamRoomStatus, ApprovalStatus } from '@/types/enums';
 
 export interface RoomCandidate {
   user_id: string;
@@ -28,6 +28,12 @@ export interface ExamRoomResponse {
   candidates: RoomCandidate[];
   status: ExamRoomStatus;
   notes: string | null;
+  certificate_type_id: string | null;
+  certificate_passing_score: number | null;
+  approval_status: ApprovalStatus;
+  review_notes: string | null;
+  reviewed_by: string | null;
+  approved_at: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -46,6 +52,8 @@ export interface ExamRoomRequest {
   capacity?: number;
   candidate_user_ids?: string[];
   notes?: string;
+  certificate_type_id?: string;
+  certificate_passing_score?: number;
 }
 
 export interface ExamRoomUpdateRequest {
@@ -55,8 +63,10 @@ export interface ExamRoomUpdateRequest {
   scheduled_start?: string;
   scheduled_end?: string;
   capacity?: number;
-  status?: ExamRoomStatus;
+  status?: ExamRoomStatus; // Deprecated or for sys usage only
   notes?: string;
+  certificate_type_id?: string;
+  certificate_passing_score?: number;
 }
 
 export interface ExamRoomListFilters {

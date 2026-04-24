@@ -23,7 +23,6 @@ def get_all_document_models():
     from app.models.audit_log import AuditLog
     from app.models.system_settings import SystemSettings
     from app.models.lesson_progress import LessonProgress
-    from app.models.practical_exam import PracticalExam, PracticalSubmission
     from app.models.chat_session import ChatSession
     from app.models.gamification import UserScore
     from app.models.forum import ForumTopic
@@ -48,8 +47,6 @@ def get_all_document_models():
         AuditLog,
         SystemSettings,
         LessonProgress,
-        PracticalExam,
-        PracticalSubmission,
         ChatSession,
         UserScore,
         ForumTopic,

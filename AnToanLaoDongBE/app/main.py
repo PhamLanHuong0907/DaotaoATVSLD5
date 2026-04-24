@@ -92,7 +92,6 @@ from app.api.system_settings import router as system_settings_router
 from app.api.lesson_progress import router as lesson_progress_router
 from app.api.practice import router as practice_router
 from app.api.approvals import router as approvals_router
-from app.api.practical_exams import router as practical_exams_router
 from app.api.ai_tutor import router as ai_tutor_router
 from app.api.gamification import router as gamification_router
 from app.api.forum import router as forum_router
@@ -132,7 +131,6 @@ app.include_router(system_settings_router, prefix="/api/v1")
 app.include_router(lesson_progress_router, prefix="/api/v1")
 app.include_router(practice_router, prefix="/api/v1")
 app.include_router(approvals_router, prefix="/api/v1")
-app.include_router(practical_exams_router, prefix="/api/v1")
 app.include_router(ai_tutor_router, prefix="/api/v1")
 app.include_router(gamification_router, prefix="/api/v1")
 app.include_router(forum_router, prefix="/api/v1")

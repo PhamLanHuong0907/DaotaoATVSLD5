@@ -16,7 +16,7 @@ from app.models.user import User
 router = APIRouter(prefix="/approvals", tags=["Approvals"])
 
 
-PendingType = Literal["document", "course", "exam_template", "question"]
+PendingType = Literal["document", "course", "exam_template", "question", "exam_room"]
 
 
 class PendingItem(BaseModel):
@@ -113,6 +113,25 @@ async def inbox(
                 skill_level=q.skill_level,
             ))
 
+    if type in (None, "exam_room"):
+        from app.models.exam_room import ExamRoom
+        from datetime import timezone, timedelta
+        vn_tz = timezone(timedelta(hours=7))
+        rooms = await ExamRoom.find(
+            ExamRoom.approval_status == ApprovalStatus.PENDING_REVIEW
+        ).sort("-created_at").to_list()
+        by_type["exam_room"] = len(rooms)
+        for r in rooms:
+            items.append(PendingItem(
+                id=str(r.id),
+                type="exam_room",
+                title=r.name,
+                created_by=r.created_by,
+                created_at=r.created_at,
+                occupation=f"Lịch thi: {r.scheduled_start.astimezone(vn_tz).strftime('%d/%m/%Y %H:%M')}",
+                skill_level=None,
+            ))
+
     items.sort(key=lambda i: i.created_at, reverse=True)
     return ApprovalSummary(
         total=sum(by_type.values()),
@@ -191,5 +210,13 @@ async def _set_status(
         q.updated_at = datetime.now(timezone.utc)
         await q.save()
         return {"id": str(q.id), "status": q.status}
+
+    if type == "exam_room":
+        from app.services import exam_period_service
+        # Note: exam room uses approval_status rather than status
+        r = await exam_period_service.update_room_approval(item_id, status, reviewer_id, notes)
+        if not r:
+            raise HTTPException(404, "Exam room not found")
+        return {"id": str(r.id), "status": r.approval_status}
 
     raise HTTPException(400, f"Unknown type: {type}")

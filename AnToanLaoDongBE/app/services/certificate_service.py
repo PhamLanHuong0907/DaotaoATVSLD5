@@ -89,6 +89,104 @@ async def issue_certificate_for_submission(
     return cert
 
 
+
+
+async def issue_certificate_for_room_submission(
+    submission,  # ExamSubmission
+    room,        # ExamRoom
+) -> Optional[Certificate]:
+    """Issue certificate using ExamRoom's certificate_type_id instead of exam name.
+
+    Only if the room has certificate_type_id set and the score meets
+    the room's certificate_passing_score (or exam passing_score as fallback).
+    """
+    if not submission.classification or submission.classification not in PASSING_CLASSIFICATIONS:
+        return None
+
+    # Check room-level passing score
+    room_passing = getattr(room, "certificate_passing_score", None)
+    if room_passing is not None and submission.total_score < room_passing:
+        return None
+
+    cert_type_id = getattr(room, "certificate_type_id", None)
+    if not cert_type_id:
+        # No cert type on room — fall through to default behavior
+        return await issue_certificate_for_submission(submission)
+
+    # Idempotent
+    existing = await Certificate.find_one(Certificate.submission_id == str(submission.id))
+    if existing:
+        return existing
+
+    # Resolve from catalog
+    cert_name = None
+    valid_months = None
+    try:
+        from app.models.catalog import CertificateType as CertTypeCatalog
+        ct = await CertTypeCatalog.get(PydanticObjectId(cert_type_id))
+        if ct:
+            cert_name = ct.name
+            valid_months = ct.validity_months
+    except Exception:
+        pass
+
+    from app.models.exam import Exam
+    exam = await Exam.get(PydanticObjectId(submission.exam_id))
+    if not exam:
+        return None
+
+    if cert_name is None:
+        cert_name = exam.name
+    if valid_months is None:
+        try:
+            from app.models.system_settings import get_settings_doc
+            settings = await get_settings_doc()
+            valid_months = settings.certificate_validity_months
+        except Exception:
+            valid_months = 12
+
+    user = None
+    try:
+        user = await User.get(PydanticObjectId(submission.user_id))
+    except Exception:
+        pass
+
+    cert = Certificate(
+        user_id=submission.user_id,
+        employee_id=user.employee_id if user else "",
+        full_name=user.full_name if user else "",
+        department_id=user.department_id if user else None,
+        occupation=user.occupation if user else None,
+        skill_level=user.skill_level if user else None,
+        exam_id=str(exam.id),
+        exam_name=cert_name,
+        exam_type=exam.exam_type,
+        submission_id=str(submission.id),
+        score=submission.total_score,
+        classification=submission.classification,
+        valid_until=datetime.now(timezone.utc) + timedelta(days=30 * valid_months),
+    )
+    await cert.insert()
+
+    try:
+        from app.services.webhook_service import fire_event
+        from app.models.webhook import WebhookEvent
+        await fire_event(WebhookEvent.CERTIFICATE_ISSUED, {
+            "certificate_id": str(cert.id),
+            "code": cert.code,
+            "user_id": cert.user_id,
+            "full_name": cert.full_name,
+            "exam_name": cert.exam_name,
+            "score": cert.score,
+            "issued_at": cert.issued_at.isoformat(),
+            "valid_until": cert.valid_until.isoformat() if cert.valid_until else None,
+        })
+    except Exception:
+        pass
+
+    return cert
+
+
 async def get_certificate(cert_id: str) -> Optional[Certificate]:
     return await Certificate.get(PydanticObjectId(cert_id))
 
@@ -160,11 +258,12 @@ async def notify_expiring_certificates(within_days: int = 30) -> int:
             continue
         days_left = (cert.valid_until - datetime.now(timezone.utc)).days
         try:
+            vn_tz = timezone(timedelta(hours=7))
             await create_notification(
                 user_id=cert.user_id,
                 type=NotificationType.CERTIFICATE_ISSUED,
                 title=f"Chứng chỉ sắp hết hạn (còn {days_left} ngày)",
-                body=f"Chứng chỉ {cert.code} cho '{cert.exam_name}' sẽ hết hạn ngày {cert.valid_until.strftime('%d/%m/%Y')}. Vui lòng đăng ký kỳ thi tái cấp.",
+                body=f"Chứng chỉ {cert.code} cho '{cert.exam_name}' sẽ hết hạn ngày {cert.valid_until.astimezone(vn_tz).strftime('%d/%m/%Y')}. Vui lòng đăng ký kỳ thi tái cấp.",
                 link="/certificates",
             )
             sent += 1

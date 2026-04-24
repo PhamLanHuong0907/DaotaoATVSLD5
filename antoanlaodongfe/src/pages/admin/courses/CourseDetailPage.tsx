@@ -4,12 +4,12 @@ import {
   Box, Typography, Card, CardContent, Button, Chip, Divider,
   TextField, Dialog, DialogTitle, DialogContent, DialogActions, Alert, Stack,
   Paper,
-  Accordion, AccordionSummary, AccordionDetails,
+  Accordion, AccordionSummary, AccordionDetails, LinearProgress,
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import {
   ArrowBack, CheckCircle, Cancel, Delete, Edit, AccessTime,
-  AutoAwesome, Image as ImageIcon, ExpandMore,
+  AutoAwesome, Image as ImageIcon, ExpandMore, MovieFilter,
 } from '@mui/icons-material';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
@@ -19,7 +19,7 @@ import LoadingOverlay from '@/components/common/LoadingOverlay';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
 import CourseAssignmentCard from '@/components/common/CourseAssignmentCard';
 import CourseProgressTable from '@/components/common/CourseProgressTable';
-import { courseApi, type CourseResponse } from '@/api/courseApi';
+import { courseApi, type CourseResponse, type ImageGenConfig, type VideoGenConfig, courseVideoTaskApi } from '@/api/courseApi';
 import { trainingGroupLabels } from '@/utils/vietnameseLabels';
 import { formatDateTime } from '@/utils/formatters';
 import LessonMarkdown from '@/components/common/LessonMarkdown';
@@ -62,6 +62,87 @@ export default function CourseDetailPage() {
     },
   });
 
+
+  // ===== AI Generation Mutations =====
+  const [generatingLesson, setGeneratingLesson] = useState<number | null>(null);
+  const [generatingVideoLesson, setGeneratingVideoLesson] = useState<number | null>(null);
+  
+  // Streaming/Polling state
+  const [videoProgressLog, setVideoProgressLog] = useState<string[]>([]);
+  const [videoCurrentStep, setVideoCurrentStep] = useState<string>('');
+
+  const [imageConfig] = useState<ImageGenConfig>({ model: 'dall-e-3', size: '1024x1024', quality: 'standard' });
+  const [videoConfig] = useState<VideoGenConfig>({
+    model_name: 'kling-v1', duration: '10', mode: 'std', aspect_ratio: '16:9', sound: false, num_segments: 3,
+  });
+
+  // Generate Image for Single Lesson
+  const generateLessonImageMut = useMutation({
+    mutationFn: (lessonOrder: number) => courseApi.generateLessonImage(courseId || '', lessonOrder, imageConfig),
+    onSuccess: (data) => {
+      enqueueSnackbar(`Đã sinh ảnh bài ${data.lesson_order}`, { variant: 'success' });
+      qc.invalidateQueries({ queryKey: ['course', courseId] });
+      setGeneratingLesson(null);
+    },
+    onError: (err: any) => {
+      enqueueSnackbar(`Lỗi: ${err.message}`, { variant: 'error' });
+      setGeneratingLesson(null);
+    }
+  });
+
+  // Generate Video for Single Lesson (Polling)
+  const generateLessonVideoMut = useMutation({
+    mutationFn: async (lessonOrder: number) => {
+      setVideoProgressLog([]);
+      setVideoCurrentStep('Đang khởi tạo...');
+      return courseVideoTaskApi.generateLessonVideo(courseId || '', lessonOrder, videoConfig, (status) => {
+        setVideoCurrentStep(status.current_step);
+        setVideoProgressLog(status.progress.slice(-20));
+      });
+    },
+    onSuccess: () => {
+      enqueueSnackbar('Đã sinh video xong', { variant: 'success' });
+      qc.invalidateQueries({ queryKey: ['course', courseId] });
+      setGeneratingVideoLesson(null);
+      setVideoCurrentStep('');
+    },
+    onError: (err: any) => {
+      enqueueSnackbar(`Lỗi: ${err.message}`, { variant: 'error' });
+      setGeneratingVideoLesson(null);
+      setVideoCurrentStep('');
+    }
+  });
+
+  // Generate Videos for ALL (Bulk)
+  const generateAllVideosMut = useMutation({
+    mutationFn: async () => {
+      setVideoProgressLog([]);
+      setVideoCurrentStep('Đang khởi tạo hàng loạt...');
+      return courseVideoTaskApi.generateAllVideos(courseId || '', videoConfig, (status) => {
+        setVideoCurrentStep(status.current_step);
+        setVideoProgressLog(status.progress.slice(-30));
+      });
+    },
+    onSuccess: (data) => {
+      enqueueSnackbar(`Hoàn thành sinh video cho ${data.generated}/${data.total} bài học`, { variant: 'success' });
+      qc.invalidateQueries({ queryKey: ['course', courseId] });
+      setVideoCurrentStep('');
+    },
+    onError: (err: any) => {
+      enqueueSnackbar(`Lỗi sinh video hàng loạt: ${err.message}`, { variant: 'error' });
+      setVideoCurrentStep('');
+    }
+  });
+
+  const handleGenerateLessonImage = (lessonOrder: number) => {
+    setGeneratingLesson(lessonOrder);
+    generateLessonImageMut.mutate(lessonOrder);
+  };
+
+  const handleGenerateLessonVideo = (lessonOrder: number) => {
+    setGeneratingVideoLesson(lessonOrder);
+    generateLessonVideoMut.mutate(lessonOrder);
+  };
 
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -127,7 +208,29 @@ export default function CourseDetailPage() {
         <Button variant="outlined" color="error" startIcon={<Delete />} onClick={() => setShowDeleteDialog(true)}>
           Xoá
         </Button>
+        <Button
+          variant="contained" color="secondary" startIcon={<MovieFilter />}
+          onClick={() => generateAllVideosMut.mutate()} disabled={generateAllVideosMut.isPending}
+        >
+          Sinh video toàn bộ học phần
+        </Button>
       </Box>
+
+      {/* Generation Progress Progress */}
+      {videoCurrentStep && (
+        <Alert severity="info" sx={{ mb: 3 }} icon={<AutoAwesome />}>
+          <Typography variant="subtitle2" fontWeight={600}>{videoCurrentStep}</Typography>
+          <LinearProgress sx={{ my: 1, height: 8, borderRadius: 4 }} />
+          {videoProgressLog.length > 0 && (
+            <Box sx={{
+              maxHeight: 120, overflowY: 'auto', mt: 1, p: 1, bgcolor: 'rgba(255,255,255,0.5)',
+              borderRadius: 1, fontFamily: 'monospace', fontSize: '0.75rem'
+            }}>
+              {videoProgressLog.map((log, i) => <div key={i}>{log}</div>)}
+            </Box>
+          )}
+        </Alert>
+      )}
 
       {/* Nguồn tài liệu tạo ra khóa học */}
       {(course.source_document_ids?.length ?? 0) > 0 && (
@@ -232,7 +335,39 @@ export default function CourseDetailPage() {
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, width: '100%', pr: 1 }}>
                   <Chip label={lesson.order} size="small" color="primary" sx={{ fontWeight: 700, minWidth: 28 }} />
                   <Typography variant="body2" fontWeight={600} sx={{ flex: 1 }}>{lesson.title}</Typography>
+
                   <Stack direction="row" spacing={1} alignItems="center">
+                    {/* AI Multimedia Generation Buttons */}
+                    <Stack direction="row" spacing={0.5}>
+                      <Button
+                        size="small"
+                        startIcon={<AutoAwesome />}
+                        disabled={generatingLesson === lesson.order}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleGenerateLessonImage(lesson.order);
+                        }}
+                        sx={{ fontSize: '0.7rem', py: 0 }}
+                      >
+                        {generatingLesson === lesson.order ? 'Đang sinh...' : 'Sinh ảnh'}
+                      </Button>
+                      <Button
+                        size="small"
+                        color="secondary"
+                        startIcon={<AutoAwesome />}
+                        disabled={generatingVideoLesson === lesson.order}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleGenerateLessonVideo(lesson.order);
+                        }}
+                        sx={{ fontSize: '0.7rem', py: 0 }}
+                      >
+                        {generatingVideoLesson === lesson.order ? 'Đang sinh...' : 'Sinh video'}
+                      </Button>
+                    </Stack>
+
+                    <Divider orientation="vertical" flexItem sx={{ mx: 0.5, height: 16, alignSelf: 'center' }} />
+
                     {lesson.image_url && (
                       <Chip label="Có ảnh" size="small" color="secondary" variant="outlined" sx={{ height: 22 }} />
                     )}
@@ -351,10 +486,12 @@ export default function CourseDetailPage() {
 function SourceDocumentsCard({
   docIds, aiModel, aiAt,
 }: { docIds: string[]; aiModel?: string | null; aiAt?: string | null }) {
-  const queries = docIds.map((id) => ({ id, q: useQuery({
-    queryKey: ['doc-info', id],
-    queryFn: () => import('@/api/documentApi').then((m) => m.documentApi.get(id)),
-  })}));
+  const queries = docIds.map((id) => ({
+    id, q: useQuery({
+      queryKey: ['doc-info', id],
+      queryFn: () => import('@/api/documentApi').then((m) => m.documentApi.get(id)),
+    })
+  }));
   return (
     <Card variant="outlined" sx={{ mb: 3 }}>
       <CardContent>

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime, timezone
 
-from app.models.enums import ExamMode, ExamRoomStatus
+from app.models.enums import ExamMode, ExamRoomStatus, ApprovalStatus
 
 
 class RoomCandidate(BaseModel):
@@ -41,6 +41,14 @@ class ExamRoom(Document):
     status: ExamRoomStatus = ExamRoomStatus.SCHEDULED
     notes: Optional[str] = None
 
+    certificate_type_id: Optional[str] = None
+    certificate_passing_score: Optional[float] = None
+
+    approval_status: ApprovalStatus = ApprovalStatus.PENDING_REVIEW
+    review_notes: Optional[str] = None
+    reviewed_by: Optional[str] = None
+    approved_at: Optional[datetime] = None
+
     created_by: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -53,4 +61,5 @@ class ExamRoom(Document):
             "department_id",
             "scheduled_start",
             "status",
+            "approval_status",
         ]

@@ -10,7 +10,7 @@ from app.models.exam_period import ExamPeriod
 from app.models.exam_room import ExamRoom, RoomCandidate
 from app.models.user import User
 from app.models.enums import (
-    ExamPeriodStatus, ExamRoomStatus, ExamType, ExamMode,
+    ExamPeriodStatus, ExamRoomStatus, ExamType, ExamMode, ApprovalStatus
 )
 from app.schemas.exam_period_schemas import (
     ExamPeriodCreate, ExamPeriodUpdate,
@@ -90,11 +90,13 @@ async def _notify_candidates(room: ExamRoom, candidate_ids: list[str]) -> None:
     try:
         from app.services.notification_service import create_bulk
         from app.models.notification import NotificationType
+        from datetime import timezone as dt_timezone, timedelta
+        vn_tz = dt_timezone(timedelta(hours=7))
         await create_bulk(
             user_ids=candidate_ids,
             type=NotificationType.EXAM_SCHEDULED,
             title=f"Bạn có lịch thi mới: {room.name}",
-            body=f"Bắt đầu lúc {room.scheduled_start.strftime('%H:%M %d/%m/%Y')}",
+            body=f"Bắt đầu lúc {room.scheduled_start.astimezone(vn_tz).strftime('%H:%M %d/%m/%Y')}",
             link="/exams/schedule",
         )
     except Exception:
@@ -153,10 +155,13 @@ async def create_room(data: ExamRoomCreate, created_by: str) -> ExamRoom:
         capacity=data.capacity,
         candidates=candidates,
         notes=data.notes,
+        certificate_type_id=data.certificate_type_id,
+        certificate_passing_score=data.certificate_passing_score,
+        approval_status=ApprovalStatus.PENDING_REVIEW,
         created_by=created_by,
     )
     await room.insert()
-    await _notify_candidates(room, [c.user_id for c in candidates])
+    # Remove notification: only notify when approved
     return room
 
 from beanie.operators import RegEx
@@ -225,7 +230,8 @@ async def add_candidates(room_id: str, user_ids: list[str]) -> Optional[ExamRoom
     room.candidates.extend(new_cands)
     room.updated_at = datetime.now(timezone.utc)
     await room.save()
-    await _notify_candidates(room, [c.user_id for c in new_cands])
+    if room.approval_status == ApprovalStatus.APPROVED:
+        await _notify_candidates(room, [c.user_id for c in new_cands])
     return room
 
 
@@ -240,8 +246,8 @@ async def remove_candidate(room_id: str, user_id: str) -> Optional[ExamRoom]:
 
 
 async def get_rooms_for_user(user_id: str, upcoming_only: bool = False) -> list[ExamRoom]:
-    """Return all rooms where this user is a candidate."""
-    query: dict = {"candidates.user_id": user_id}
+    """Return all approved rooms where this user is a candidate."""
+    query: dict = {"candidates.user_id": user_id, "approval_status": ApprovalStatus.APPROVED.value}
     if upcoming_only:
         query["status"] = {"$in": [ExamRoomStatus.SCHEDULED, ExamRoomStatus.IN_PROGRESS]}
     rooms = await ExamRoom.find(query).sort("scheduled_start").to_list()
@@ -332,8 +338,8 @@ async def submit_offline_score(
 
     # Auto-issue certificate on pass
     try:
-        from app.services.certificate_service import issue_certificate_for_submission
-        await issue_certificate_for_submission(submission)
+        from app.services.certificate_service import issue_certificate_for_room_submission
+        await issue_certificate_for_room_submission(submission, room)
     except Exception:
         pass
 
@@ -368,5 +374,37 @@ async def bulk_add_candidates_by_department(
         added.append(str(u.id))
     room.updated_at = datetime.now(timezone.utc)
     await room.save()
-    await _notify_candidates(room, added)
+    if room.approval_status == ApprovalStatus.APPROVED:
+        await _notify_candidates(room, added)
+    return room
+
+async def update_room_approval(
+    room_id: str, 
+    status: ApprovalStatus, 
+    reviewer_id: str, 
+    notes: Optional[str]
+) -> Optional[ExamRoom]:
+    room = await ExamRoom.get(PydanticObjectId(room_id))
+    if not room:
+        return None
+    if status == ApprovalStatus.APPROVED:
+        if datetime.now(timezone.utc) >= room.scheduled_start:
+            raise HTTPException(400, "Không thể duyệt vì thời gian thi đã bắt đầu hoặc kết thúc.")
+
+    room.approval_status = status
+    if status == ApprovalStatus.REJECTED:
+        room.status = ExamRoomStatus.CANCELLED
+
+    room.reviewed_by = reviewer_id
+    room.review_notes = notes
+    room.updated_at = datetime.now(timezone.utc)
+    
+    if status == ApprovalStatus.APPROVED:
+        room.approved_at = datetime.now(timezone.utc)
+
+    await room.save()
+    
+    if status == ApprovalStatus.APPROVED:
+        await _notify_candidates(room, [c.user_id for c in room.candidates])
+        
     return room

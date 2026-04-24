@@ -11,7 +11,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 
 import type { ExamRoomResponse } from '@/api/examRoomApi';
-import type { ExamRoomStatus } from '@/types/enums';
+import { getDynamicRoomStatus } from '@/utils/roomStatusHelper';
 
 interface Props {
   rooms: ExamRoomResponse[];
@@ -21,11 +21,13 @@ const HOURS = Array.from({ length: 13 }, (_, i) => i + 6); // 06:00 - 18:00
 const HOUR_HEIGHT = 48;
 const HEADER_HEIGHT = 60;
 
-const STATUS_COLOR: Record<ExamRoomStatus, string> = {
-  scheduled: '#1565c0',
-  in_progress: '#f57c00',
-  finished: '#2e7d32',
-  cancelled: '#9e9e9e',
+const STATUS_BG_COLOR: Record<string, string> = {
+  default: '#9e9e9e',
+  info: '#1565c0', // scheduled
+  warning: '#ed6c02', // pending/live warning
+  primary: '#1976d2', // in progress
+  success: '#2e7d32', // finished
+  error: '#d32f2f', // cancelled/rejected
 };
 
 export default function ExamRoomCalendar({ rooms }: Props) {
@@ -163,6 +165,7 @@ export default function ExamRoomCalendar({ rooms }: Props) {
                   // Skip rooms entirely outside visible range
                   if (endHourFloat <= HOURS[0] || startHourFloat >= HOURS[HOURS.length - 1] + 1) return null;
 
+                  const dyn = getDynamicRoomStatus(r);
                   return (
                     <Tooltip
                       key={r.id}
@@ -171,6 +174,8 @@ export default function ExamRoomCalendar({ rooms }: Props) {
                           <strong>{r.name}</strong>
                           <br />
                           {start.format('HH:mm')} – {end.format('HH:mm')}
+                          <br />
+                          Trạng thái: {dyn.label}
                           <br />
                           {r.candidates.length}/{r.capacity} thí sinh
                         </>
@@ -182,7 +187,7 @@ export default function ExamRoomCalendar({ rooms }: Props) {
                           position: 'absolute',
                           top, height,
                           left: 4, right: 4,
-                          bgcolor: STATUS_COLOR[r.status],
+                          bgcolor: STATUS_BG_COLOR[dyn.color] || '#9e9e9e',
                           color: 'white',
                           borderRadius: 1,
                           p: 0.5,
@@ -206,7 +211,13 @@ export default function ExamRoomCalendar({ rooms }: Props) {
 
         {/* Legend */}
         <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-          {Object.entries(STATUS_COLOR).map(([k, c]) => (
+          {Object.entries({
+            'Chờ duyệt': '#ed6c02',
+            'Đã lên lịch': '#1565c0',
+            'Đang diễn ra': '#1976d2',
+            'Đã kết thúc': '#2e7d32',
+            'Đã huỷ': '#d32f2f',
+          }).map(([k, c]) => (
             <Chip
               key={k} size="small"
               label={k}

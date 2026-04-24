@@ -52,8 +52,6 @@ const MyDocumentsPage = lazy(() => import('@/pages/study/MyDocumentsPage'));
 const CourseStudyPage = lazy(() => import('@/pages/study/CourseStudyPage'));
 const PracticePage = lazy(() => import('@/pages/study/PracticePage'));
 const ApprovalInboxPage = lazy(() => import('@/pages/admin/approvals/ApprovalInboxPage'));
-const PracticalExamListPage = lazy(() => import('@/pages/admin/practical/PracticalExamListPage'));
-const PracticalExamGradingPage = lazy(() => import('@/pages/admin/practical/PracticalExamGradingPage'));
 const AITutorPage = lazy(() => import('@/pages/AITutorPage'));
 const AchievementsPage = lazy(() => import('@/pages/AchievementsPage'));
 const ForumListPage = lazy(() => import('@/pages/forum/ForumListPage'));
@@ -155,10 +153,8 @@ export default function AppRouter() {
           <Route path="/admin/departments" element={<RequireRole roles={ADMIN_ROLES}><DepartmentListPage /></RequireRole>} />
           <Route path="/admin/catalogs" element={<RequireRole roles={STAFF_ROLES}><CatalogsPage /></RequireRole>} />
           <Route path="/admin/approvals" element={<RequireRole roles={STAFF_ROLES}><ApprovalInboxPage /></RequireRole>} />
-          <Route path="/admin/practical-exams" element={<RequireRole roles={STAFF_ROLES}><PracticalExamListPage /></RequireRole>} />
           <Route path="/admin/facilities" element={<RequireRole roles={STAFF_ROLES}><FacilityListPage /></RequireRole>} />
           <Route path="/admin/webhooks" element={<RequireRole roles={ADMIN_ROLES}><WebhookListPage /></RequireRole>} />
-          <Route path="/admin/practical-exams/:examId" element={<RequireRole roles={STAFF_ROLES}><PracticalExamGradingPage /></RequireRole>} />
           <Route path="/admin/audit-logs" element={<RequireRole roles={ADMIN_ROLES}><AuditLogPage /></RequireRole>} />
           <Route path="/admin/settings" element={<RequireRole roles={ADMIN_ROLES}><SettingsPage /></RequireRole>} />
           <Route path="/admin/reports" element={<RequireRole roles={STAFF_ROLES}><StatisticsPage /></RequireRole>} />

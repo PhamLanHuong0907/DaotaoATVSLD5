@@ -21,6 +21,7 @@ import { examRoomApi } from '@/api/examRoomApi';
 import { departmentApi } from '@/api/departmentApi';
 import type { ExamRoomStatus } from '@/types/enums';
 import { examModeLabels, examRoomStatusLabels } from '@/utils/vietnameseLabels';
+import { getDynamicRoomStatus } from '@/utils/roomStatusHelper';
 
 const statusOptions = [
   { value: '', label: 'Tất cả trạng thái' },
@@ -31,13 +32,6 @@ const modeOptions = [
   { value: '', label: 'Tất cả hình thức' },
   ...Object.entries(examModeLabels).map(([v, l]) => ({ value: v, label: l })),
 ];
-
-const statusColor: Record<ExamRoomStatus, 'default' | 'info' | 'warning' | 'success' | 'error'> = {
-  scheduled: 'info',
-  in_progress: 'warning',
-  finished: 'success',
-  cancelled: 'error',
-};
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -239,7 +233,10 @@ export default function RoomListPage() {
                     <TableCell>{dayjs(r.scheduled_end).format('DD/MM/YYYY HH:mm')}</TableCell>
                     <TableCell align="center">{r.candidates.length}/{r.capacity}</TableCell>
                     <TableCell align="center">
-                      <Chip size="small" label={examRoomStatusLabels[r.status]} color={statusColor[r.status]} />
+                      {(() => {
+                        const dyn = getDynamicRoomStatus(r);
+                        return <Chip size="small" label={dyn.label} color={dyn.color} />;
+                      })()}
                     </TableCell>
                     <TableCell align="center">
                       <Tooltip title="Quản lý thí sinh">

@@ -128,8 +128,11 @@ async def create_retrain_period(
     start = data.start_date or (datetime.now() + timedelta(days=14))
     end = data.end_date or (start + timedelta(days=14))
 
+    from datetime import timezone, timedelta
+    vn_tz = timezone(timedelta(hours=7))
+
     period = ExamPeriod(
-        name=data.name or f"Tái cấp chứng chỉ - {datetime.now().strftime('%m/%Y')}",
+        name=data.name or f"Tái cấp chứng chỉ - {datetime.now().astimezone(vn_tz).strftime('%m/%Y')}",
         description=f"Tự động tạo từ {len(targets)} chứng chỉ sắp / đã hết hạn",
         exam_type=exam_type,
         start_date=start,
@@ -148,7 +151,7 @@ async def create_retrain_period(
             user_ids=list(affected_user_ids),
             type=NotificationType.EXAM_SCHEDULED,
             title="Bạn cần tái cấp chứng chỉ ATVSLĐ",
-            body=f"Hệ thống đã lên kế hoạch kỳ thi tái cấp dự kiến {start.strftime('%d/%m/%Y')}. Vui lòng theo dõi lịch thi.",
+            body=f"Hệ thống đã lên kế hoạch kỳ thi tái cấp dự kiến {start.astimezone(vn_tz).strftime('%d/%m/%Y')}. Vui lòng theo dõi lịch thi.",
             link="/exams/schedule",
         )
     except Exception:
