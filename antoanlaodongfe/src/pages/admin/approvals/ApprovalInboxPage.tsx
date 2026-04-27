@@ -8,6 +8,7 @@ import {
 import Grid from '@mui/material/Grid';
 import {
   CheckCircle, Cancel, OpenInNew, Description, School, Assignment, QuestionAnswer, MeetingRoom,
+  Edit as EditExamIcon,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
@@ -23,6 +24,7 @@ const TYPE_LABEL: Record<PendingType, string> = {
   exam_template: 'Mẫu đề thi',
   question: 'Câu hỏi',
   exam_room: 'Phòng thi',
+  exam: 'Bài thi',
 };
 
 const TYPE_ICON: Record<PendingType, React.ReactNode> = {
@@ -31,6 +33,7 @@ const TYPE_ICON: Record<PendingType, React.ReactNode> = {
   exam_template: <Assignment fontSize="small" />,
   question: <QuestionAnswer fontSize="small" />,
   exam_room: <MeetingRoom fontSize="small" />,
+  exam: <EditExamIcon fontSize="small" />,
 };
 
 const TYPE_LINK: Record<PendingType, (id: string) => string> = {
@@ -39,6 +42,7 @@ const TYPE_LINK: Record<PendingType, (id: string) => string> = {
   exam_template: (id) => `/admin/templates/${id}`,
   question: (id) => `/admin/questions/${id}`,
   exam_room: (id) => `/admin/rooms/${id}`,
+  exam: (id) => `/admin/exams/${id}`,
 };
 
 const TABS: Array<{ value: PendingType | ''; label: string }> = [
@@ -48,6 +52,7 @@ const TABS: Array<{ value: PendingType | ''; label: string }> = [
   { value: 'exam_template', label: 'Mẫu đề thi' },
   { value: 'question', label: 'Câu hỏi' },
   { value: 'exam_room', label: 'Phòng thi' },
+  { value: 'exam', label: 'Bài thi' },
 ];
 
 export default function ApprovalInboxPage() {
@@ -101,7 +106,7 @@ export default function ApprovalInboxPage() {
 
       {/* Summary cards */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
-        {(['document', 'course', 'exam_template', 'exam_room', 'question'] as PendingType[]).map((t) => (
+        {(['document', 'course', 'exam_template', 'exam_room', 'question', 'exam'] as PendingType[]).map((t) => (
           <Grid key={t} size={{ xs: 6, md: 3 }}>
             <Card variant="outlined">
               <CardContent>

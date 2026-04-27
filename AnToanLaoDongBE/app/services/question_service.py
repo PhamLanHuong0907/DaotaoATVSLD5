@@ -119,10 +119,11 @@ async def get_questions(
     training_group: Optional[TrainingGroup] = None,
     topic_tag: Optional[str] = None,
     status: Optional[ApprovalStatus] = None,
+    source_document_id: Optional[str] = None,
     skip: int = 0,
     limit: int = 20,
 ) -> tuple[list[Question], int]:
-    query = {}
+    query: dict = {}
     if question_type:
         query["question_type"] = question_type
     if difficulty:
@@ -137,16 +138,30 @@ async def get_questions(
         query["topic_tags"] = topic_tag
     if status:
         query["status"] = status
+    if source_document_id:
+        query["source_document_ids"] = source_document_id
 
     total = await Question.find(query).count()
     questions = await Question.find(query).sort("-created_at").skip(skip).limit(limit).to_list()
     return questions, total
 
 
-async def get_unique_topic_tags() -> list[str]:
-    """Lấy danh sách topic_tags duy nhất từ tất cả câu hỏi."""
+async def get_unique_topic_tags(
+    occupation: Optional[str] = None,
+    skill_level: Optional[int] = None,
+    training_group: Optional[TrainingGroup] = None,
+) -> list[str]:
+    """Lấy danh sách topic_tags duy nhất từ các câu hỏi có lọc."""
+    match_query = {"topic_tags": {"$exists": True, "$ne": []}}
+    if occupation:
+        match_query["occupation"] = occupation
+    if skill_level is not None:
+        match_query["skill_level"] = skill_level
+    if training_group:
+        match_query["training_group"] = training_group
+
     pipeline = [
-        {"$match": {"topic_tags": {"$exists": True, "$ne": []}}},
+        {"$match": match_query},
         {"$unwind": "$topic_tags"},
         {"$group": {"_id": "$topic_tags"}},
         {"$sort": {"_id": 1}},

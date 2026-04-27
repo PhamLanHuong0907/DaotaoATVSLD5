@@ -73,6 +73,7 @@ async def list_courses(
     skill_level: Optional[int] = None,
     training_group: Optional[TrainingGroup] = None,
     status: Optional[ApprovalStatus] = None,
+    source_document_id: Optional[str] = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ):
@@ -80,8 +81,24 @@ async def list_courses(
     courses, total = await course_service.get_courses(
         occupation=occupation, skill_level=skill_level,
         training_group=training_group, status=status,
+        source_document_id=source_document_id,
         skip=skip, limit=page_size,
     )
+
+    # Cache document name lookups
+    doc_name_cache = {}
+
+    async def _resolve_doc_names(course) -> list[str]:
+        names = []
+        for doc_id in (course.source_document_ids or []):
+            if doc_id not in doc_name_cache:
+                from app.models.document import TrainingDocument
+                from beanie import PydanticObjectId
+                doc = await TrainingDocument.get(PydanticObjectId(doc_id))
+                doc_name_cache[doc_id] = doc.title if doc else "Đã xoá"
+            names.append(doc_name_cache[doc_id])
+        return names
+
     return PaginatedResponse(
         items=[
             CourseListResponse(
@@ -95,6 +112,8 @@ async def list_courses(
                 status=c.status,
                 assigned_department_ids=c.assigned_department_ids,
                 is_mandatory=c.is_mandatory,
+                source_document_ids=getattr(c, "source_document_ids", []),
+                source_document_names=await _resolve_doc_names(c),
                 created_at=c.created_at,
             )
             for c in courses
@@ -119,19 +138,19 @@ async def list_my_courses(
         only_mandatory=only_mandatory,
     )
     return [
-        CourseListResponse(
-            id=str(c.id),
-            title=c.title,
-            occupation=c.occupation,
-            skill_level=c.skill_level,
-            training_group=c.training_group,
-            lesson_count=len(c.lessons),
-            ai_generated=c.ai_generated,
-            status=c.status,
-            assigned_department_ids=c.assigned_department_ids,
-            is_mandatory=c.is_mandatory,
-            created_at=c.created_at,
-        )
+            CourseListResponse(
+                id=str(c.id),
+                title=c.title,
+                occupation=c.occupation,
+                skill_level=c.skill_level,
+                training_group=c.training_group,
+                lesson_count=len(c.lessons),
+                ai_generated=c.ai_generated,
+                status=c.status,
+                assigned_department_ids=c.assigned_department_ids,
+                is_mandatory=c.is_mandatory,
+                created_at=c.created_at,
+            )
         for c in courses
     ]
 

@@ -168,7 +168,14 @@ const occupationOptions = useMemo(() => [
 
       <Card sx={{ mb: 3 }}>
         <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-          <DistributionEditor distributions={distributions} totalQuestions={form.total_questions} onChange={setDistributions} />
+          <DistributionEditor
+            distributions={distributions}
+            totalQuestions={form.total_questions}
+            onChange={setDistributions}
+            occupation={form.occupation}
+            skillLevel={form.skill_level}
+            trainingGroup={form.training_group}
+          />
         </CardContent>
       </Card>
 

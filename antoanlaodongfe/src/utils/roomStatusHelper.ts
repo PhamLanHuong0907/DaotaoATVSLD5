@@ -1,8 +1,14 @@
 import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import tz from 'dayjs/plugin/timezone';
+dayjs.extend(utc);
+dayjs.extend(tz);
+
 import type { ExamRoomResponse } from '@/api/examRoomApi';
 import { examRoomStatusLabels } from './vietnameseLabels';
 
 export type StatusColor = 'default' | 'info' | 'warning' | 'success' | 'error' | 'primary';
+const VN_TZ = 'Asia/Ho_Chi_Minh';
 
 export function getDynamicRoomStatus(room: ExamRoomResponse): { label: string; color: StatusColor } {
   // 1. Hard overrides từ trường status chung
@@ -21,20 +27,19 @@ export function getDynamicRoomStatus(room: ExamRoomResponse): { label: string; c
 
   // 3. Time-based phases - CHỈ ÁP DỤNG KHI ĐÃ ĐƯỢC DUYỆT
   if (room.approval_status === 'approved') {
-    const now = dayjs();
-    const start = dayjs(room.scheduled_start);
-    const end = dayjs(room.scheduled_end);
+    const now = dayjs().tz(VN_TZ);
+    const start = dayjs(room.scheduled_start).tz(VN_TZ);
+    const end = dayjs(room.scheduled_end).tz(VN_TZ);
 
     if (now.isBefore(start)) {
       return { label: 'Đã lên lịch', color: 'info' };
     }
     if (now.isAfter(end)) {
-      return { label: 'Đã kết thúc', color: 'default' }; // Kết thúc thường dùng màu xám (default)
+      return { label: 'Đã kết thúc', color: 'default' };
     }
 
-    return { label: 'Đang diễn ra', color: 'success' }; // Đang diễn ra nên để màu xanh lá (success) nổi bật
+    return { label: 'Đang diễn ra', color: 'success' };
   }
 
-  // Fallback cuối cùng nếu có trạng thái lạ
   return { label: 'Chưa xác định', color: 'default' };
 }

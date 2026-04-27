@@ -1,4 +1,4 @@
-import type { ExamType, ExamMode, QuestionType, ExamKind } from './enums';
+import type { ExamType, ExamMode, QuestionType, ExamKind, ApprovalStatus } from './enums';
 
 export interface ExamResponse {
   id: string;
@@ -19,6 +19,7 @@ export interface ExamResponse {
   exam_period_name: string | null;
   exam_kind: ExamKind;
   is_active: boolean;
+  status: ApprovalStatus;
   created_by: string;
   created_at: string;
 }
@@ -73,6 +74,7 @@ export interface ExamDetailResponse {
   exam_period_name: string | null;
   exam_kind: ExamKind;
   is_active: boolean;
+  status: ApprovalStatus;
   created_by: string;
   created_at: string;
   questions: ExamQuestionDetail[];
@@ -97,6 +99,7 @@ export interface ExamListFilters {
   occupation?: string;
   skill_level?: number;
   is_active?: boolean;
+  status?: ApprovalStatus;
   page?: number;
   page_size?: number;
 }

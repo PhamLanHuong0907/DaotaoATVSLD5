@@ -86,6 +86,8 @@ class QuestionListResponse(BaseModel):
     skill_level: int
     training_group: TrainingGroup
     topic_tags: list[str] = []
+    source_document_ids: list[str] = []
+    source_document_names: list[str] = []
     ai_generated: bool
     status: ApprovalStatus
     created_at: datetime

@@ -97,6 +97,22 @@ export interface CourseListFilters {
   page_size?: number;
 }
 
+export interface CourseListResponse {
+  id: string;
+  title: string;
+  occupation: string;
+  skill_level: number;
+  training_group: string;
+  lesson_count: number;
+  ai_generated: boolean;
+  status: string;
+  assigned_department_ids: string[];
+  is_mandatory: boolean;
+  source_document_ids: string[];
+  source_document_names?: string[];
+  created_at: string;
+}
+
 export interface MyCourseItem {
   id: string;
   title: string;
@@ -113,7 +129,7 @@ export interface MyCourseItem {
 
 export const courseApi = {
   list: (params: CourseListFilters) =>
-    apiClient.get<PaginatedResponse<CourseResponse>>('/courses', { params }).then((r) => r.data),
+    apiClient.get<PaginatedResponse<CourseListResponse>>('/courses', { params }).then((r) => r.data),
 
   myCourses: (onlyMandatory = false) =>
     apiClient

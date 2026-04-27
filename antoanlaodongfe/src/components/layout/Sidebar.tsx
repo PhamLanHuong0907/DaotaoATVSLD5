@@ -46,8 +46,7 @@ import {
   LibraryBooks as MyCoursesIcon,
   AccountCircle,
   Inbox as InboxIcon,
-  Engineering as PracticalIcon,
-  SmartToy as AITutorIcon,
+
   EmojiEvents as AchievementsIcon,
   Forum as ForumIcon,
   Domain as FacilityIcon,

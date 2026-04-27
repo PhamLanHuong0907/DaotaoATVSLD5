@@ -91,6 +91,7 @@ class ExamResponse(BaseModel):
     exam_period_name: Optional[str] = None
     exam_kind: ExamKind
     is_active: bool
+    status: ApprovalStatus
     created_by: str
     created_at: datetime
 
@@ -126,6 +127,7 @@ class ExamDetailResponse(BaseModel):
     exam_period_name: Optional[str] = None
     exam_kind: ExamKind
     is_active: bool
+    status: ApprovalStatus
     created_by: str
     created_at: datetime
     questions: list[ExamQuestionDetail] = []

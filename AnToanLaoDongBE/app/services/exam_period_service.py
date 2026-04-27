@@ -173,6 +173,7 @@ async def list_rooms(
     status: Optional[ExamRoomStatus] = None,
     exam_mode: Optional[ExamMode] = None,
     search: Optional[str] = None,
+    approval_status: Optional[str] = None,
     skip: int = 0,
     limit: int = 50,
 ) -> tuple[list[ExamRoom], int]:
@@ -189,6 +190,8 @@ async def list_rooms(
         query["exam_mode"] = exam_mode.value if hasattr(exam_mode, "value") else exam_mode
     if search:
         query["name"] = {"$regex": search, "$options": "i"}
+    if approval_status:
+        query["approval_status"] = approval_status
 
     q = ExamRoom.find(query)
     total = await q.count()

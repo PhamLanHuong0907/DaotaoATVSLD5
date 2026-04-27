@@ -55,7 +55,6 @@ POINTS_FOR = {
     "exam_pass": 50,
     "exam_excellent": 80,
     "exam_perfect": 100,
-    "practical_pass": 60,
     "first_login": 10,
 }
 

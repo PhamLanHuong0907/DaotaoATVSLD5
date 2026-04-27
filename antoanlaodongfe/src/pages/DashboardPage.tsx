@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Box, Alert, Skeleton, Stack, Typography, Paper } from '@mui/material';
+
+import { Box, Alert, Skeleton, Stack, Paper } from '@mui/material';
 import { ShieldCheck } from 'lucide-react';
 import ExpiringCertsCard from '@/components/common/ExpiringCertsCard';
 import { reportApi } from '@/api/reportApi';
@@ -16,34 +17,11 @@ export default function DashboardPage() {
   if (error) return <Alert severity="error">Không thể tải dữ liệu dashboard</Alert>;
 
   return (
-    <Stack spacing={5}>
-      <Paper elevation={0} sx={{
-        bgcolor: 'background.paper',
-        borderBottom: 1, borderColor: 'divider',
-        px: 0, py: 2,
-        display: 'flex', alignItems: 'center', gap: 2,
-      }}>
-        <Box sx={{
-          bgcolor: 'primary.main', color: 'primary.contrastText',
-          borderRadius: 2, p: 1, display: 'inline-flex',
-        }}>
-          <ShieldCheck size={24} />
-        </Box>
-        <Box>
-          <Typography variant="h6" fontWeight={700} sx={{ lineHeight: 1.2 }}>
-            Huấn luyện ATVSLĐ
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            Hệ thống quản lý An toàn vệ sinh lao động — Công ty Than Dương Huy
-          </Typography>
-        </Box>
-      </Paper>
-
+    <Stack spacing={3}>
       {isLoading || !data ? (
         <Stack spacing={2}>
-          <Skeleton variant="rectangular" height={120} />
-          <Skeleton variant="rectangular" height={260} />
-          <Skeleton variant="rectangular" height={260} />
+          <Skeleton variant="rectangular" height={160} />
+          <Skeleton variant="rectangular" height={400} />
         </Stack>
       ) : (
         <>

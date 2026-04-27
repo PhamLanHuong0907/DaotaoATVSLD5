@@ -74,6 +74,7 @@ export interface ExamRoomListFilters {
   department_id?: string;
   exam_id?: string;
   status?: ExamRoomStatus;
+  approval_status?: ApprovalStatus;
   exam_mode?: ExamMode;
   search?: string;
   page?: number;

@@ -143,10 +143,11 @@ async def get_exams(
     exam_period_id: Optional[str] = None,
     exam_kind: Optional[ExamKind] = None,
     is_active: Optional[bool] = None,
+    status: Optional[ApprovalStatus] = None,
     skip: int = 0,
     limit: int = 20,
 ) -> tuple[list[Exam], int]:
-    query = {}
+    query: dict = {}
     if exam_type:
         query["exam_type"] = exam_type
     if occupation:
@@ -159,6 +160,9 @@ async def get_exams(
         query["exam_kind"] = exam_kind
     if is_active is not None:
         query["is_active"] = is_active
+    if status:
+        query["status"] = status
+
     total = await Exam.find(query).count()
     exams = await Exam.find(query).sort("-created_at").skip(skip).limit(limit).to_list()
     return exams, total

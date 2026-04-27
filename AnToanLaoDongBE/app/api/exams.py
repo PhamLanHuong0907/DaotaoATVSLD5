@@ -105,7 +105,7 @@ async def generate_exam(data: ExamGenerateRequest):
             "name", "exam_type", "exam_mode", "template_id",
             "occupation", "skill_level", "total_points",
             "duration_minutes", "passing_score", "scheduled_date",
-            "is_active", "created_by", "created_at",
+            "is_active", "status", "created_by", "created_at",
         }),
     )
 
@@ -118,6 +118,7 @@ async def list_exams(
     exam_period_id: Optional[str] = None,
     exam_kind: Optional[ExamKind] = None,
     is_active: Optional[bool] = None,
+    status: Optional[ApprovalStatus] = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=500),
 ):
@@ -126,7 +127,7 @@ async def list_exams(
         exam_type=exam_type, occupation=occupation,
         skill_level=skill_level, exam_period_id=exam_period_id,
         exam_kind=exam_kind,
-        is_active=is_active,
+        is_active=is_active, status=status,
         skip=skip, limit=page_size,
     )
     # Enrich with period data
@@ -167,7 +168,7 @@ async def list_exams(
                     "name", "exam_type", "exam_mode", "template_id",
                     "occupation", "skill_level", "total_points",
                     "duration_minutes", "passing_score", "scheduled_date",
-                    "is_active", "created_by", "created_at",
+                    "is_active", "status", "created_by", "created_at",
                 }),
             )
         )
@@ -207,6 +208,7 @@ async def get_exam_detail(exam_id: str):
         scheduled_end=scheduled_end,
         exam_kind=getattr(exam, "exam_kind", "official"),
         exam_period_id=str(period_id) if period_id else None,
+        status=getattr(exam, "status", "pending_review"),
         questions=[
             ExamQuestionDetail(
                 question_id=q.question_id,

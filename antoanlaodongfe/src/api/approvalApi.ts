@@ -1,6 +1,6 @@
 import apiClient from './client';
 
-export type PendingType = 'document' | 'course' | 'exam_template' | 'question' | 'exam_room';
+export type PendingType = 'document' | 'course' | 'exam_template' | 'question' | 'exam_room' | 'exam';
 
 export interface PendingItem {
   id: string;

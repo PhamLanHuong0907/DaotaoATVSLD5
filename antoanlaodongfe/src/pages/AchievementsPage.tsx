@@ -31,7 +31,6 @@ const REASON_LABELS: Record<string, string> = {
   exam_perfect: 'Điểm tuyệt đối',
   lesson_complete: 'Hoàn thành bài học',
   course_complete: 'Hoàn thành khoá học',
-  practical_pass: 'Đạt thi tay nghề',
   first_login: 'Đăng nhập lần đầu',
 };
 

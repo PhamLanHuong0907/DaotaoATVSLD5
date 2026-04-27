@@ -155,6 +155,7 @@ async def list_rooms(
     status: Optional[ExamRoomStatus] = None,
     exam_mode: Optional[ExamMode] = None,
     search: Optional[str] = None,
+    approval_status: Optional[str] = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
     _: User = Depends(get_current_user),
@@ -163,7 +164,7 @@ async def list_rooms(
     rooms, total = await svc.list_rooms(
         exam_period_id=exam_period_id, department_id=department_id,
         exam_id=exam_id, status=status, exam_mode=exam_mode,
-        search=search, skip=skip, limit=page_size,
+        search=search, approval_status=approval_status, skip=skip, limit=page_size,
     )
     return PaginatedResponse(
         items=[_room_to_response(r) for r in rooms],

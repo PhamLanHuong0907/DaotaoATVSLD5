@@ -64,8 +64,8 @@ export const questionApi = {
   delete: (id: string) =>
     apiClient.delete<StatusResponse>(`/questions/${id}`).then((r) => r.data),
 
-  getTopicTags: () =>
-    apiClient.get<string[]>('/questions/topic-tags').then((r) => r.data),
+  getTopicTags: (params?: { occupation?: string; skill_level?: number; training_group?: string }) =>
+    apiClient.get<string[]>('/questions/topic-tags', { params }).then((r) => r.data),
 
   importXlsx: async (file: File): Promise<{ created: number; skipped: number; errors: string[] }> => {
     const fd = new FormData();

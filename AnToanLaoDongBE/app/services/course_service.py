@@ -95,10 +95,11 @@ async def get_courses(
     skill_level: Optional[int] = None,
     training_group: Optional[TrainingGroup] = None,
     status: Optional[ApprovalStatus] = None,
+    source_document_id: Optional[str] = None,
     skip: int = 0,
     limit: int = 20,
 ) -> tuple[list[Course], int]:
-    query = {}
+    query: dict = {}
     if occupation:
         query["occupation"] = occupation
     if skill_level is not None:
@@ -107,6 +108,8 @@ async def get_courses(
         query["training_group"] = training_group
     if status:
         query["status"] = status
+    if source_document_id:
+        query["source_document_ids"] = source_document_id
 
     total = await Course.find(query).count()
     courses = await Course.find(query).sort("-created_at").skip(skip).limit(limit).to_list()

@@ -72,4 +72,6 @@ class CourseListResponse(BaseModel):
     status: ApprovalStatus
     assigned_department_ids: list[str] = []
     is_mandatory: bool = False
+    source_document_ids: list[str] = []
+    source_document_names: list[str] = []
     created_at: datetime

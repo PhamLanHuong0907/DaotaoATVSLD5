@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime, timezone
 
-from app.models.enums import ExamType, ExamMode, ExamKind, ResultClassification
+from app.models.enums import ExamType, ExamMode, ExamKind, ResultClassification, ApprovalStatus
 
 
 class ExamQuestion(BaseModel):
@@ -40,6 +40,7 @@ class Exam(Document):
 
     exam_period_id: Optional[str] = None
     exam_kind: ExamKind = ExamKind.OFFICIAL
+    status: ApprovalStatus = ApprovalStatus.PENDING_REVIEW
 
     is_active: bool = True
     created_by: str

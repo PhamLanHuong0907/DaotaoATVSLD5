@@ -74,6 +74,7 @@ async def list_questions(
     training_group: Optional[TrainingGroup] = None,
     topic_tag: Optional[str] = None,
     status: Optional[ApprovalStatus] = None,
+    source_document_id: Optional[str] = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ):
@@ -82,15 +83,36 @@ async def list_questions(
         question_type=question_type, difficulty=difficulty,
         occupation=occupation, skill_level=skill_level,
         training_group=training_group, topic_tag=topic_tag,
-        status=status, skip=skip, limit=page_size,
+        status=status, source_document_id=source_document_id,
+        skip=skip, limit=page_size,
     )
+
+    # Cache document name lookups
+    doc_name_cache = {}
+
+    async def _resolve_doc_names(q) -> list[str]:
+        names = []
+        for doc_id in q.source_document_ids:
+            if doc_id not in doc_name_cache:
+                from app.models.document import TrainingDocument
+                from beanie import PydanticObjectId
+                doc = await TrainingDocument.get(PydanticObjectId(doc_id))
+                doc_name_cache[doc_id] = doc.title if doc else "Đã xoá"
+            names.append(doc_name_cache[doc_id])
+        return names
+
     return PaginatedResponse(
         items=[
-            QuestionListResponse(id=str(q.id), **q.model_dump(
-                include={"content", "question_type", "difficulty", "occupation",
-                         "skill_level", "training_group", "topic_tags",
-                         "ai_generated", "status", "created_at"}
-            ))
+            QuestionListResponse(
+                id=str(q.id),
+                source_document_ids=q.source_document_ids,
+                source_document_names=await _resolve_doc_names(q),
+                **q.model_dump(
+                    include={"content", "question_type", "difficulty", "occupation",
+                             "skill_level", "training_group", "topic_tags",
+                             "ai_generated", "status", "created_at"}
+                ),
+            )
             for q in questions
         ],
         total=total,
@@ -100,10 +122,43 @@ async def list_questions(
     )
 
 
+@router.get("/count")
+async def get_question_count(
+    question_type: Optional[QuestionType] = None,
+    difficulty: Optional[DifficultyLevel] = None,
+    occupation: Optional[str] = None,
+    skill_level: Optional[int] = None,
+    training_group: Optional[TrainingGroup] = None,
+    topic_tag: Optional[str] = None,
+    status: Optional[ApprovalStatus] = None,
+):
+    """Đếm số câu hỏi theo bộ lọc."""
+    _, total = await question_service.get_questions(
+        question_type=question_type,
+        difficulty=difficulty,
+        occupation=occupation,
+        skill_level=skill_level,
+        training_group=training_group,
+        topic_tag=topic_tag,
+        status=status,
+        skip=0,
+        limit=1,
+    )
+    return {"total": total}
+
+
 @router.get("/topic-tags", response_model=list[str])
-async def get_topic_tags():
-    """Lấy danh sách topic_tags duy nhất từ tất cả câu hỏi."""
-    tags = await question_service.get_unique_topic_tags()
+async def get_topic_tags(
+    occupation: Optional[str] = None,
+    skill_level: Optional[int] = None,
+    training_group: Optional[TrainingGroup] = None,
+):
+    """Lấy danh sách topic_tags duy nhất từ các câu hỏi lọc theo nghề/bậc."""
+    tags = await question_service.get_unique_topic_tags(
+        occupation=occupation,
+        skill_level=skill_level,
+        training_group=training_group,
+    )
     return tags
 
 

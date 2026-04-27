@@ -16,7 +16,7 @@ from app.models.user import User
 router = APIRouter(prefix="/approvals", tags=["Approvals"])
 
 
-PendingType = Literal["document", "course", "exam_template", "question", "exam_room"]
+PendingType = Literal["document", "course", "exam_template", "question", "exam_room", "exam"]
 
 
 class PendingItem(BaseModel):
@@ -132,6 +132,28 @@ async def inbox(
                 skill_level=None,
             ))
 
+    if type in (None, "exam"):
+        from app.models.exam import Exam
+        from app.models.exam_template import ExamTemplate
+        exams = await Exam.find(
+            Exam.status == ApprovalStatus.PENDING_REVIEW
+        ).sort("-created_at").to_list()
+        by_type["exam"] = len(exams)
+        for e in exams:
+            template_name = ""
+            if e.template_id:
+                t = await ExamTemplate.get(e.template_id)
+                template_name = f" ({t.name})" if t else ""
+            items.append(PendingItem(
+                id=str(e.id),
+                type="exam",
+                title=f"{e.name}{template_name}",
+                created_by=e.created_by,
+                created_at=e.created_at,
+                occupation=e.occupation,
+                skill_level=e.skill_level,
+            ))
+
     items.sort(key=lambda i: i.created_at, reverse=True)
     return ApprovalSummary(
         total=sum(by_type.values()),
@@ -218,5 +240,16 @@ async def _set_status(
         if not r:
             raise HTTPException(404, "Exam room not found")
         return {"id": str(r.id), "status": r.approval_status}
+
+    if type == "exam":
+        from beanie import PydanticObjectId
+        from app.models.exam import Exam
+        q = await Exam.get(PydanticObjectId(item_id))
+        if not q:
+            raise HTTPException(404, "Exam not found")
+        q.status = status
+        q.updated_at = datetime.now(timezone.utc)
+        await q.save()
+        return {"id": str(q.id), "status": q.status}
 
     raise HTTPException(400, f"Unknown type: {type}")
