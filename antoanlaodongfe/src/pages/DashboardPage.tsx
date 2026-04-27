@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { Box, Alert, Skeleton, Stack, Paper } from '@mui/material';
-import { ShieldCheck } from 'lucide-react';
+import { Box, Alert, Skeleton, Stack } from '@mui/material';
 import ExpiringCertsCard from '@/components/common/ExpiringCertsCard';
 import { reportApi } from '@/api/reportApi';
 import GeneralOverview from '@/components/dashboard/GeneralOverview';

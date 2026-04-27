@@ -105,7 +105,7 @@ export interface CourseListResponse {
   training_group: string;
   lesson_count: number;
   ai_generated: boolean;
-  status: string;
+  status: ApprovalStatus;
   assigned_department_ids: string[];
   is_mandatory: boolean;
   source_document_ids: string[];

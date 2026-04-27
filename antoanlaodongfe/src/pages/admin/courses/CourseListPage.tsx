@@ -12,7 +12,7 @@ import PageHeader from '@/components/common/PageHeader';
 import StatusChip from '@/components/common/StatusChip';
 import EmptyState from '@/components/common/EmptyState';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
-import { courseApi, type CourseResponse } from '@/api/courseApi';
+import { courseApi, type CourseListResponse } from '@/api/courseApi';
 import { occupationApi } from '@/api/catalogApi';
 import { documentApi, type DocumentResponse } from '@/api/documentApi';
 import type { Occupation } from '@/api/catalogApi';
@@ -74,7 +74,7 @@ function OccupationCourseSection({
 
 
   const skillGroups = useMemo(() => {
-    const groups: Record<number, CourseResponse[]> = {};
+    const groups: Record<number, CourseListResponse[]> = {}; // Đã sửa
     items.forEach(c => { if (!groups[c.skill_level]) groups[c.skill_level] = []; groups[c.skill_level].push(c); });
     return groups;
   }, [items]);
@@ -122,7 +122,7 @@ function OccupationCourseSection({
                                 {course.source_document_ids.map((docId, idx) => {
                                   const d = docMap[docId];
                                   const docNameFallback = course.source_document_names?.[idx];
-                                  
+
                                   return (
                                     <Box key={docId} sx={{ p: 1, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default' }}>
                                       <Typography variant="caption" fontWeight={700} sx={{ display: 'block' }}>

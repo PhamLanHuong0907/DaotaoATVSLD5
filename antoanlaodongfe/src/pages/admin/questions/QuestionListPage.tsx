@@ -1,4 +1,4 @@
-import { useRef, useState, useMemo, useEffect } from 'react';
+import { useRef, useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -21,7 +21,7 @@ import {
 } from '@/utils/vietnameseLabels';
 import { useAuth } from '@/contexts/AuthContext';
 import { occupationApi } from '@/api/catalogApi';
-import type { Occupation } from '@/api/catalogApi';
+
 
 const qtOptions = [{ value: '', label: 'Tất cả loại' }, ...Object.entries(questionTypeLabels).map(([v, l]) => ({ value: v, label: l }))];
 const diffOptions = [{ value: '', label: 'Tất cả mức độ' }, ...Object.entries(difficultyLabels).map(([v, l]) => ({ value: v, label: l }))];
@@ -39,7 +39,7 @@ function OccupationQuestionSection({
   onNavigate,
   selected,
   toggleSelect,
-  bulkApprove
+
 }: {
   occName: string;
   filters: any;
@@ -80,8 +80,7 @@ function OccupationQuestionSection({
 
   if (count === 0 && !filters.search) return null;
 
-  const allInGroupSelected = items.length > 0 && items.every(q => selected.has(q.id));
-  const someInGroupSelected = items.some(q => selected.has(q.id));
+
 
   return (
     <Accordion
@@ -203,8 +202,6 @@ export default function QuestionListPage() {
   });
 
   const topicOptions = [{ value: '', label: 'Tất cả chủ đề' }, ...(topicTags || []).map(t => ({ value: t, label: t }))];
-  const occupationOptions = [{ value: '', label: 'Tất cả ngành nghề' }, ...(occupationsData?.map((o: Occupation) => ({ value: o.name, label: o.name })) ?? [])];
-
   // 2. Logic: Pagination by Occupation
   const finalFilteredOccs = useMemo(() => {
     if (!occupationsData) return [];
@@ -288,18 +285,7 @@ export default function QuestionListPage() {
     }
   };
 
-  const toggleSelectAll = (ids: string[]) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      const allSelected = ids.every(id => next.has(id));
-      if (allSelected) {
-        ids.forEach(id => next.delete(id));
-      } else {
-        ids.forEach(id => next.add(id));
-      }
-      return next;
-    });
-  };
+
 
   const handleFilterChange = (setter: (val: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setter(e.target.value);
